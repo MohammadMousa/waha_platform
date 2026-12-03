@@ -26,7 +26,9 @@ class SdkPortState(
     var broken = false
         private set
 
-    /** True when the reconnect attempts are used up and the port is still broken. */
+    /** True when the reconnect attempts are used up and the port is still broken.
+     *  Logged only: the app does not restart for it. The next port open or
+     *  approved payment clears it. */
     @get:Synchronized
     var repairFailed = false
         private set
@@ -125,49 +127,5 @@ class SdkRepairRunner(
         }
         log("SDK REPAIR: failed ($why)")
         onGaveUp()
-    }
-}
-
-/**
- * Limits restarts asked for by the repair. After one, another is allowed only
- * when a payment has been approved since AND [minGapMs] have passed. An open
- * port alone never re-arms it, so a port that opens and fails again cannot make
- * the kiosk restart over and over.
- *
- * Time is the tablet's time since boot, never the wall clock. [Record] is saved
- * before the restart.
- */
-object RepairRestartGate {
-    const val MIN_GAP_MS = 30 * 60_000L
-
-    data class Record(val elapsedMs: Long, val boot: Int, val approvedSince: Boolean) {
-        fun encode(): String = "$elapsedMs|$boot|$approvedSince"
-
-        companion object {
-            fun decode(text: String): Record? {
-                val p = text.split('|')
-                if (p.size != 3) return null
-                val elapsed = p[0].toLongOrNull() ?: return null
-                val boot = p[1].toIntOrNull() ?: return null
-                val approved = p[2].toBooleanStrictOrNull() ?: return null
-                return Record(elapsed, boot, approved)
-            }
-        }
-    }
-
-    /** [save] is a changed record to store, or null. */
-    data class Decision(val allowed: Boolean, val reason: String, val save: Record? = null)
-
-    /** [stored] is null when no repair restart ever happened. */
-    fun decide(stored: String?, nowElapsedMs: Long, boot: Int, minGapMs: Long = MIN_GAP_MS): Decision {
-        if (stored == null) return Decision(true, "first repair restart")
-        val r = Record.decode(stored) ?: return Decision(false, "the saved limit cannot be read")
-        // The tablet restarted: how long ago the last one was is unknown, so the gap starts again.
-        if (r.boot != boot || nowElapsedMs < r.elapsedMs) {
-            return Decision(false, "the tablet restarted, the 30 minutes start again", r.copy(elapsedMs = nowElapsedMs, boot = boot))
-        }
-        if (!r.approvedSince) return Decision(false, "no payment was approved since the last repair restart")
-        if (nowElapsedMs - r.elapsedMs < minGapMs) return Decision(false, "less than 30 minutes since the last repair restart")
-        return Decision(true, "a payment was approved and 30 minutes have passed")
     }
 }

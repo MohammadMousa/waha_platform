@@ -51,6 +51,35 @@ void main() {
     expect(await GeideaTerminalBridge.pendingAttemptRemaining(), const Duration(seconds: 20));
   });
 
+  // The scheduled restart: an unanswered attempt counts as busy for 120 s
+  // only, not until the next answered payment (it kept a kiosk busy for hours).
+  group('restart busy check', () {
+    test('no pending attempt: not busy', () async {
+      await prefs({});
+      expect(await GeideaTerminalBridge.pendingAttemptBlocksRestart(), isFalse);
+    });
+
+    test('attempt sent 90 s ago: still busy, even past the 60 s payment timeout', () async {
+      await prefs({'waha.pending_terminal_attempt': '10000|7|abc'});
+      expect(await GeideaTerminalBridge.pendingAttemptBlocksRestart(), isTrue);
+    });
+
+    test('attempt sent 120 s ago or more: not busy, record kept', () async {
+      await prefs({'waha.pending_terminal_attempt': '0|7|abc'});
+      nowElapsed = 120000;
+      expect(await GeideaTerminalBridge.pendingAttemptBlocksRestart(), isFalse);
+      expect(LocalPrefs.pendingTerminalAttempt, isNotNull);
+    });
+
+    test('another boot or a failed native call: not busy', () async {
+      await prefs({'waha.pending_terminal_attempt': '90000|6|abc'});
+      expect(await GeideaTerminalBridge.pendingAttemptBlocksRestart(), isFalse);
+      await prefs({'waha.pending_terminal_attempt': '90000|7|abc'});
+      nativeFails = true;
+      expect(await GeideaTerminalBridge.pendingAttemptBlocksRestart(), isFalse);
+    });
+  });
+
   test('attempt older than the timeout: no wait', () async {
     await prefs({'waha.pending_terminal_attempt': '39000|7|abc'});
     expect(await GeideaTerminalBridge.pendingAttemptRemaining(), Duration.zero);

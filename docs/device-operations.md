@@ -82,13 +82,9 @@ The crash can leave the SDK with a broken port. **Until a port opens again, the 
 1. It waits until the terminal is attached and USB has not changed for 3 s (up to 60 s).
 2. It connects again and waits 15 s for the port to open. At most 3 attempts in 10 minutes.
 3. A port that opens, or an approved payment, ends the repair.
-4. If the repair fails, the app asks for **one restart** and uploads the log.
+4. If the repair fails, the app logs it and uploads the log. It does **not** restart for it; the port stays protected until a port opens or a payment is approved.
 
-The repair restart does not need scheduled restarts to be on, and has no 10-minute minimum. It uses the same idle rule and 10 s countdown, checked every 5 s. "Not now" puts it off for 30 s.
-
-**Limit:** after a repair restart, another needs both an approved payment since then and 30 minutes. The limit is saved on the device and uses time since boot. A tablet restart starts the 30 minutes again. If the limit cannot be saved or read, there is no repair restart.
-
-If the port does not open within 60 s of that restart, the app logs it and uploads the log. Trace lines start with `SDK REPAIR`, including the first payment result after a repair.
+Trace lines start with `SDK REPAIR`, including the first payment result after a repair. On Android 14 the SDK's "port opened" signal is not received (see the receiver note in `TerminalDiagnostics.kt`), so there the repair ends with the next approved payment.
 
 This does not cover a terminal that stays connected but does not answer. A USB disconnect while the port is broken can still crash the app.
 

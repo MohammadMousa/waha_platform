@@ -85,20 +85,19 @@ class AutoRestartService {
   static const minWaitMinutes = 1;
   static const maxWaitMinutes = 60;
   static const countdownSeconds = 10;
-  /// A failed terminal USB repair: how often it is checked, and how long
-  /// "Not now" puts it off. It does not use the schedule's settings.
-  static const repairCheckEvery = Duration(seconds: 5);
-  static const repairSnooze = Duration(seconds: 30);
   static const _channel = MethodChannel('com.waha/geidea');
 
   final Stopwatch _uptime = Stopwatch()..start();
   late final AutoRestartPlanner _planner =
       AutoRestartPlanner(period: _periodFromPrefs(), wait: _waitFromPrefs());
   Timer? _timer;
-  Timer? _repairTimer;
-  Duration _repairNotBefore = Duration.zero;
   bool _flowRunning = false;
-  bool _loggedWaiting = false;
+  /// The busy reasons last logged while a restart was due (null = none).
+  String? _loggedBusy;
+  /// An unanswered terminal attempt still young enough to be answered
+  /// (see [GeideaTerminalBridge.pendingAttemptBlocksRestart]). Refreshed
+  /// before every check; the native clock it needs is only reachable async.
+  bool _pendingLive = false;
 
   /// `device_auto_restart_hours`: hours, decimals allowed. Anything unusable
   /// falls back to the default; the rest is kept inside sane limits.
@@ -134,46 +133,9 @@ class AutoRestartService {
     instance._planner.setWait(_waitFromPrefs());
   }
 
-  /// Starts the once-every-30-seconds check, and the faster one for a failed
-  /// terminal USB repair. Safe to call more than once.
+  /// Starts the once-every-30-seconds check. Safe to call more than once.
   void start() {
     _timer ??= Timer.periodic(const Duration(seconds: 30), (_) => _tick());
-    _repairTimer ??= Timer.periodic(repairCheckEvery, (_) => _repairTick());
-  }
-
-  /// Whether to show the countdown for a repair restart. The schedule being
-  /// off, its period and the first-10-minutes rule do not apply: the native
-  /// side limits these restarts (one, until a payment is approved again and 30
-  /// minutes have passed). The idle rule is the same as for any restart.
-  static bool repairDue({
-    required bool wanted,
-    required bool canRestartNow,
-    required Duration uptime,
-    required Duration notBefore,
-  }) =>
-      wanted && canRestartNow && uptime >= notBefore;
-
-  Future<bool> _repairWanted() async {
-    try {
-      return await _channel.invokeMethod<bool>('repairRestartWanted') ?? false;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  Future<void> _repairTick() async {
-    if (_flowRunning) return;
-    final wanted = await _repairWanted();
-    if (_flowRunning ||
-        !repairDue(
-          wanted: wanted,
-          canRestartNow: canRestartNow(),
-          uptime: _uptime.elapsed,
-          notBefore: _repairNotBefore,
-        )) {
-      return;
-    }
-    await _runFlow(test: false, repair: true);
   }
 
   /// The idle rule, as pure logic (unit-tested): the landing screen, an empty cart, no order or payment in progress and no terminal
@@ -191,24 +153,39 @@ class AutoRestartService {
   /// countdown sheet is open: the sheet is itself the top route (the route
   /// observer reports it with no name), so the landing-screen test is only
   /// made when the countdown starts, not on every tick after.
-  bool canRestartNow({bool ignoreRoute = false}) {
+  bool canRestartNow({bool ignoreRoute = false}) => busyReasons(ignoreRoute: ignoreRoute).isEmpty;
+
+  /// Why the kiosk counts as busy right now; empty when it is idle. The
+  /// names are what the log shows.
+  List<String> busyReasons({bool ignoreRoute = false}) {
     try {
       final ctx = navigatorKey.currentContext;
-      if (ctx == null) return false;
+      if (ctx == null) return const ['no screen'];
       final flow = ctx.read<OrderFlowController>();
-      return isIdle(
-        onLanding: ignoreRoute || KioskRouteObserver.currentRouteName.value == Routes.landing,
-        cartEmpty: flow.cart.isEmpty,
-        noOrder: flow.orderId == null,
-        noPayment: !flow.paymentInProgress,
-        noPendingAttempt: !GeideaTerminalBridge.hasPendingAttempt,
-      );
+      final route = KioskRouteObserver.currentRouteName.value;
+      return [
+        if (!ignoreRoute && route != Routes.landing) 'screen ${route ?? 'unnamed'}',
+        if (flow.cart.isNotEmpty) 'cart not empty',
+        if (flow.orderId != null) 'order open',
+        if (flow.paymentInProgress) 'payment in progress',
+        if (_pendingLive) 'terminal attempt unanswered (< ${GeideaTerminalBridge.restartWindow.inSeconds}s old)',
+      ];
+    } catch (e) {
+      return ['state unreadable: $e'];
+    }
+  }
+
+  Future<void> _refreshPending() async {
+    try {
+      _pendingLive = await GeideaTerminalBridge.pendingAttemptBlocksRestart();
     } catch (_) {
-      return false;
+      _pendingLive = false;
     }
   }
 
   Future<void> _tick() async {
+    if (_flowRunning) return;
+    await _refreshPending();
     if (_flowRunning) return;
     final d = _planner.check(
       uptime: _uptime.elapsed,
@@ -217,14 +194,16 @@ class AutoRestartService {
     );
     switch (d) {
       case RestartDecision.idle:
-        _loggedWaiting = false;
+        _loggedBusy = null;
       case RestartDecision.waiting:
-        if (!_loggedWaiting) {
-          _loggedWaiting = true;
-          TraceLog.log('AUTORESTART: due, but the kiosk is busy — checking again every ${_planner.wait.inMinutes} min');
+        // Logged once per change of reasons, not on every check.
+        final busy = busyReasons().join(', ');
+        if (busy != _loggedBusy) {
+          _loggedBusy = busy;
+          TraceLog.log('AUTORESTART: due, but the kiosk is busy ($busy) — checking again every ${_planner.wait.inMinutes} min');
         }
       case RestartDecision.countdown:
-        _loggedWaiting = false;
+        _loggedBusy = null;
         await _runFlow(test: false);
     }
   }
@@ -235,12 +214,12 @@ class AutoRestartService {
     await _runFlow(test: true);
   }
 
-  Future<void> _runFlow({required bool test, bool repair = false}) async {
+  Future<void> _runFlow({required bool test}) async {
     final ctx = navigatorKey.currentContext;
     if (ctx == null) return;
     _flowRunning = true;
     try {
-      final why = test ? 'test button' : (repair ? 'terminal repair failed and idle' : 'due and idle');
+      final why = test ? 'test button' : 'due and idle';
       TraceLog.log('AUTORESTART: $why — showing the countdown');
       final go = await showModalBottomSheet<bool>(
         context: ctx,
@@ -254,16 +233,7 @@ class AutoRestartService {
           stillIdle: test ? null : () => canRestartNow(ignoreRoute: true),
         ),
       );
-      if (repair) {
-        if (go == true) {
-          // The port may have recovered during the countdown.
-          if (await _repairWanted()) await _repairRestartNow();
-        } else if (canRestartNow(ignoreRoute: true)) {
-          // "Not now". If the kiosk only got busy, the next check asks again.
-          TraceLog.log('AUTORESTART: repair restart put off for ${repairSnooze.inSeconds}s');
-          _repairNotBefore = _uptime.elapsed + repairSnooze;
-        }
-      } else if (go == true) {
+      if (go == true) {
         await restartNow(test ? 'test button' : 'scheduled auto-restart');
       } else {
         TraceLog.log('AUTORESTART: cancelled — trying again in ${_planner.wait.inMinutes} min');
@@ -271,18 +241,6 @@ class AutoRestartService {
       }
     } finally {
       _flowRunning = false;
-    }
-  }
-
-  /// The native side saves the one-restart limit, then restarts without
-  /// closing the broken port.
-  Future<void> _repairRestartNow() async {
-    await PerfStats.instance.logAtRestart();
-    TraceLog.log('AUTORESTART: restarting now (terminal USB repair failed)');
-    try {
-      await _channel.invokeMethod('repairRestart');
-    } catch (e) {
-      TraceLog.log('AUTORESTART: the restart call failed: $e');
     }
   }
 

@@ -1,6 +1,5 @@
 package com.waha.kiosk
 
-import com.waha.kiosk.RepairRestartGate.Record
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -110,51 +109,5 @@ class SdkRepairTest {
         assertTrue(s.onPortHealthy())
         assertFalse(s.repairFailed)
         assertFalse(s.broken)
-    }
-
-    // ---- the restart limit ---------------------------------------------------
-
-    private val gap = RepairRestartGate.MIN_GAP_MS
-    private fun decide(r: Record?, elapsed: Long, boot: Int = 7) =
-        RepairRestartGate.decide(r?.encode(), elapsed, boot)
-
-    @Test fun theFirstRepairRestartIsAllowed() {
-        assertTrue(decide(null, 5_000).allowed)
-    }
-
-    @Test fun noSecondRestartWithoutAnApprovedPaymentHoweverLong() {
-        val r = Record(1_000, 7, approvedSince = false)
-        assertFalse(decide(r, 1_000 + gap).allowed)
-        assertFalse(decide(r, 1_000 + 48 * gap).allowed)
-    }
-
-    @Test fun anApprovalStillWaitsThirtyMinutes() {
-        val r = Record(1_000, 7, approvedSince = true)
-        assertFalse(decide(r, 1_000 + gap - 1).allowed)
-        assertTrue(decide(r, 1_000 + gap).allowed)
-    }
-
-    @Test fun aTabletRestartStartsTheThirtyMinutesAgain() {
-        val d = decide(Record(1_000, 7, approvedSince = true), 5 * gap, boot = 8)
-        assertFalse(d.allowed)
-        assertEquals(Record(5 * gap, 8, true), d.save)
-        assertTrue(decide(d.save, 6 * gap, boot = 8).allowed)
-    }
-
-    @Test fun timeSinceBootGoingBackCountsAsATabletRestart() {
-        val d = decide(Record(10 * gap, -1, approvedSince = true), gap, boot = -1)
-        assertFalse(d.allowed)
-        assertEquals(Record(gap, -1, true), d.save)
-    }
-
-    @Test fun anUnreadableRecordAllowsNothing() {
-        assertFalse(RepairRestartGate.decide("garbage", 10 * gap, 7).allowed)
-        assertFalse(RepairRestartGate.decide("1|2|maybe", 10 * gap, 7).allowed)
-        assertNull(Record.decode(""))
-    }
-
-    @Test fun aRecordSurvivesSaving() {
-        val r = Record(123, 4, true)
-        assertEquals(r, Record.decode(r.encode()))
     }
 }

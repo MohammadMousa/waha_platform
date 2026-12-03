@@ -184,7 +184,24 @@ class GeideaTerminalBridge {
   /// unreadable or old-format record, or a failed native call all count as
   /// expired — the worst case is skipping the wait, never an endless one. The
   /// actual waiting is done by [waitOutHold] with a plain timer.
-  static Future<Duration> pendingAttemptRemaining() async {
+  static Future<Duration> pendingAttemptRemaining() =>
+      _pendingAttemptLeft(Duration(seconds: LocalPrefs.terminalTimeoutSeconds));
+
+  /// How long an earlier attempt may still be answered, for the scheduled
+  /// restart. In the logs the terminal ended an attempt at most 78 s after
+  /// it was sent, so after [restartWindow] the record no longer counts as a
+  /// payment in progress — before, a single unanswered attempt kept the
+  /// kiosk "busy" for hours, until the next payment got a final answer.
+  /// The record itself stays: a late answer still clears it as before.
+  static const restartWindow = Duration(seconds: 120);
+
+  /// True while an unanswered attempt is younger than [restartWindow]. Same
+  /// rules as [pendingAttemptRemaining]: another boot, an unreadable record
+  /// or a failed native call count as expired.
+  static Future<bool> pendingAttemptBlocksRestart() async =>
+      await _pendingAttemptLeft(restartWindow) > Duration.zero;
+
+  static Future<Duration> _pendingAttemptLeft(Duration cap) async {
     final raw = LocalPrefs.pendingTerminalAttempt;
     if (raw == null) return Duration.zero;
     final parts = raw.split('|');
@@ -194,7 +211,7 @@ class GeideaTerminalBridge {
     if (start == null || boot == null || start < 0) return Duration.zero;
     final now = await _monotonicNow();
     if (now == null || now.boot != boot) return Duration.zero;
-    final capMs = LocalPrefs.terminalTimeoutSeconds * 1000;
+    final capMs = cap.inMilliseconds;
     final elapsedMs = now.elapsed - start;
     if (elapsedMs < 0 || elapsedMs >= capMs) return Duration.zero;
     return Duration(milliseconds: capMs - elapsedMs);

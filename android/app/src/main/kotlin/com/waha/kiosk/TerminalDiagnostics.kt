@@ -85,11 +85,12 @@ object UsbMilestones {
     fun register(context: Context, trace: (String) -> Unit, onEvent: (String) -> Unit = {}) {
         if (registered) return
         registered = true
-        // Two filters. Android's own USB broadcasts reach a private receiver. The
-        // SDK sends its broadcasts without naming a package, and with target SDK 34
-        // Android 14 delivers those only to an exported receiver (the Android 14
-        // tablet logged none of them, while the Android 11 one did).
-        val (system, fromSdk) = names.keys.partition { it.startsWith("android.") }
+        // Private receiver only. On the Android 14 tablet the SDK's own broadcasts
+        // (port opened, permission, SDK disconnect) stopped arriving after the
+        // 26 Nov install; Android's attach/detach still arrive. An exported
+        // receiver would bring them back but lets any app on the tablet send
+        // fake USB events, so nothing relies on the SDK broadcasts alone.
+        val filter = IntentFilter().also { f -> names.keys.forEach { f.addAction(it) } }
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(c: Context?, intent: Intent?) {
                 val action = intent?.action ?: return
@@ -103,12 +104,7 @@ object UsbMilestones {
                 onEvent(name)
             }
         }
-        fun listen(actions: List<String>, flag: Int) {
-            val filter = IntentFilter().also { f -> actions.forEach { f.addAction(it) } }
-            ContextCompat.registerReceiver(context.applicationContext, receiver, filter, flag)
-        }
-        listen(system, ContextCompat.RECEIVER_NOT_EXPORTED)
-        listen(fromSdk, ContextCompat.RECEIVER_EXPORTED)
+        ContextCompat.registerReceiver(context.applicationContext, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 }
 

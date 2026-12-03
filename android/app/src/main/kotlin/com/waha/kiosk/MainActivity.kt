@@ -101,10 +101,7 @@ import org.json.JSONObject
  */
 class MainActivity : FlutterActivity() {
     private val METHOD_CHANNEL = "com.waha/geidea"
-    private val REPAIR_RESTART_REASON = "terminal USB repair failed"
-    private val REPAIR_LIMIT_KEY = "sdk_repair_restart"
     private val USB_SETTLE_MS = 3_000L
-    private val PORT_CHECK_AFTER_RESTART_MS = 60_000L
     private val PORT_BROKEN_REFUSAL = "Refused: the terminal port is being repaired."
     private val EVENT_CHANNEL = "com.waha/geidea/events"
     private val TAG = "GeideaBridge"
@@ -344,10 +341,6 @@ class MainActivity : FlutterActivity() {
         }
         logTrace("onCreate start ${processInfo()} restoredState=${savedInstanceState != null}")
         loggingPrefs().getString("restart_reason", null)?.let { why ->
-            if (why == REPAIR_RESTART_REASON) {
-                logNextPaymentAfterRepair = true
-                checkPortAfterRepairRestart()
-            }
             logTrace("STARTED AFTER A DELIBERATE RESTART: $why")
             loggingPrefs().edit().remove("restart_reason").apply()
         }
@@ -439,8 +432,6 @@ class MainActivity : FlutterActivity() {
                         detectTerminal(source)
                         result.success(true)
                     }
-                    "repairRestartWanted" -> result.success(repairRestartWanted())
-                    "repairRestart" -> result.success(repairRestart())
                     "restartApp" -> {
                         restartApp(call.argument<String>("reason") ?: "restart")
                         result.success(true)
@@ -772,7 +763,6 @@ class MainActivity : FlutterActivity() {
 
     private val sdkPort = SdkPortState(clock = { SystemClock.elapsedRealtime() })
     @Volatile private var logNextPaymentAfterRepair = false
-    @Volatile private var lastBlockedRestartReason: String? = null
 
     private fun startSdkRepair() {
         val runner = SdkRepairRunner(
@@ -803,69 +793,10 @@ class MainActivity : FlutterActivity() {
         if (sdkPort.onPortHealthy()) logTrace("SDK REPAIR: port healthy ($why)")
     }
 
-    private fun restartLimitDecision(): RepairRestartGate.Decision {
-        val d = try {
-            RepairRestartGate.decide(
-                loggingPrefs().getString(REPAIR_LIMIT_KEY, null), SystemClock.elapsedRealtime(), bootCount())
-        } catch (t: Throwable) {
-            RepairRestartGate.Decision(false, "the saved limit cannot be read")
-        }
-        d.save?.let { loggingPrefs().edit().putString(REPAIR_LIMIT_KEY, it.encode()).commit() }
-        return d
-    }
-
-    /** Whether the repair has failed and a restart for it is allowed now. */
-    private fun repairRestartWanted(): Boolean {
-        if (!sdkPort.repairFailed) {
-            lastBlockedRestartReason = null
-            return false
-        }
-        val d = restartLimitDecision()
-        if (!d.allowed && d.reason != lastBlockedRestartReason) {
-            lastBlockedRestartReason = d.reason
-            logTrace("SDK REPAIR: no restart: ${d.reason}")
-        }
-        return d.allowed
-    }
-
-    /** The one repair restart. The limit is saved first; without it there is no restart. */
-    private fun repairRestart(): Boolean {
-        if (!repairRestartWanted()) return false
-        val record = RepairRestartGate.Record(SystemClock.elapsedRealtime(), bootCount(), approvedSince = false)
-        val saved = loggingPrefs().edit().putString(REPAIR_LIMIT_KEY, record.encode()).commit()
-        if (!saved) {
-            logTrace("SDK REPAIR: no restart: the limit could not be saved")
-            return false
-        }
-        restartApp(REPAIR_RESTART_REASON)
-        return true
-    }
-
-    private fun noteApprovedPaymentForRepair() {
-        onPortHealthy("a payment was approved")
-        val stored = loggingPrefs().getString(REPAIR_LIMIT_KEY, null) ?: return
-        val record = RepairRestartGate.Record.decode(stored) ?: return
-        if (!record.approvedSince) {
-            loggingPrefs().edit().putString(REPAIR_LIMIT_KEY, record.copy(approvedSince = true).encode()).commit()
-        }
-    }
-
     private fun logFirstPaymentAfterRepair(outcome: String) {
         if (!logNextPaymentAfterRepair) return
         logNextPaymentAfterRepair = false
         logTrace("SDK REPAIR: first payment result after the repair: $outcome")
-    }
-
-    private fun checkPortAfterRepairRestart() {
-        val since = System.currentTimeMillis()
-        Handler(Looper.getMainLooper()).postDelayed({
-            if (UsbMilestones.since(since).any { it.name == "PORT_OPEN_OK" }) {
-                logTrace("SDK REPAIR: after the restart the port opened")
-            } else {
-                logTrace("SDK REPAIR: after the restart the port did NOT open within ${PORT_CHECK_AFTER_RESTART_MS / 1000}s")
-                AutoLogUploader.trigger(applicationContext, "sdk-repair:port-closed-after-restart") { logTrace(it) }
-            }
-        }, PORT_CHECK_AFTER_RESTART_MS)
     }
 
     /** Whether the SDK's background USB service is bound right now. */
@@ -1236,7 +1167,7 @@ class MainActivity : FlutterActivity() {
                 lastPaymentCalledBack = true
                 val approved = result.outcome == PaymentCallbackClassifier.Outcome.APPROVED
                 logFirstPaymentAfterRepair(if (approved) "approved" else "not approved")
-                if (approved) noteApprovedPaymentForRepair()
+                if (approved) onPortHealthy("a payment was approved")
                 logTrace("PAYMENT VERDICT: " + TerminalDiagnostics.paymentVerdict(
                     paymentStartEpoch, true,
                     if (approved) "approved" else "declined",
