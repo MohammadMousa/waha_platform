@@ -480,8 +480,6 @@ class _WebViewLandingState extends State<_WebViewLanding> {
         );
       case 'cart_screen':
         Navigator.of(context).pushNamed(Routes.cart);
-      case 'settings_screen':
-        Navigator.of(context).pushNamed(Routes.settings);
     }
   }
 
