@@ -74,4 +74,24 @@ void main() {
     expect(LocalPrefs.autoRestartWaitMinutes, 4);
     expect(LocalPrefs.terminalTimeoutSeconds, 70);
   });
+
+  group('terminal_abort_detection_enabled', () {
+    test('off by default, and when missing from a real config', () async {
+      await prefs({});
+      expect(LocalPrefs.terminalAbortDetection, isFalse);
+      await prefs({'waha.terminal_abort_detection': true});
+      await DeviceConfig.applyTerminalAbortDetection({'other': 'x'});
+      expect(LocalPrefs.terminalAbortDetection, isFalse);
+    });
+
+    test('only "true" turns it on; a failed request (empty config) changes nothing', () async {
+      await prefs({});
+      await DeviceConfig.applyTerminalAbortDetection({'terminal_abort_detection_enabled': ' TRUE '});
+      expect(LocalPrefs.terminalAbortDetection, isTrue);
+      await DeviceConfig.applyTerminalAbortDetection({});
+      expect(LocalPrefs.terminalAbortDetection, isTrue);
+      await DeviceConfig.applyTerminalAbortDetection({'terminal_abort_detection_enabled': 'yes'});
+      expect(LocalPrefs.terminalAbortDetection, isFalse);
+    });
+  });
 }

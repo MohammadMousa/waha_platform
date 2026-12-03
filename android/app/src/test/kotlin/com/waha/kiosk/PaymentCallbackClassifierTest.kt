@@ -11,6 +11,29 @@ class PaymentCallbackClassifierTest {
     private val approvedJson = "{\"approvalCode\":\"987654\",\"rrn\":\"829912090119\",\"hostResponseCode\":\"000\",\"TransactionStatusCode\":1,\"TransactionStatusMessageEnglish\":\"APPROVED\"}"
     private val declinedJson = "{\"approvalCode\":\"\",\"hostResponseCode\":\"051\",\"TransactionStatusCode\":0,\"TransactionStatusMessageEnglish\":\"DECLINED\"}"
 
+    @Test fun terminalEndCodesAreStillProgress() {
+        assertEquals(Outcome.PROGRESS, classify("1", "", "", "01 00 02 45 51 16").outcome)
+        assertEquals(Outcome.PROGRESS, classify("1", "", "", "01 00 02 45 39 7E").outcome)
+    }
+
+    @Test fun stepCodeReadsTheFifthWordOrTheWholeShortBuffer() {
+        assertEquals("51", PaymentCallbackClassifier.stepCode("01 00 02 45 51 16"))
+        assertEquals("47", PaymentCallbackClassifier.stepCode("01 00 02 45 47 00"))
+        assertEquals("06", PaymentCallbackClassifier.stepCode("06"))
+        assertEquals("7E", PaymentCallbackClassifier.stepCode("7e"))
+        assertEquals(null, PaymentCallbackClassifier.stepCode(""))
+        assertEquals(null, PaymentCallbackClassifier.stepCode(null))
+        assertEquals(null, PaymentCallbackClassifier.stepCode("01 02 03 04 05 06 07 08 09 10 11 12"))
+    }
+
+    @Test fun only51And39EndTheCommand() {
+        assertTrue(PaymentCallbackClassifier.endsTheCommand("51"))
+        assertTrue(PaymentCallbackClassifier.endsTheCommand("39"))
+        listOf("47", "06", "41", "58", "74", null).forEach {
+            assertEquals(false, PaymentCallbackClassifier.endsTheCommand(it))
+        }
+    }
+
     @Test fun ackIsProgress() = assertEquals(Outcome.PROGRESS, classify("1", "", "", "06").outcome)
 
     @Test fun terminalBusyOneWordEndsTheAttempt() {

@@ -405,6 +405,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get paymentDeclined => 'تم رفض الدفع';
 
   @override
+  String get paymentCancelledOnTerminal =>
+      'تم إلغاء الدفع على جهاز البطاقة. يمكنك المحاولة مرة أخرى.';
+
+  @override
   String get payNoMethods => 'لا توجد وسائل دفع متاحة';
 
   @override

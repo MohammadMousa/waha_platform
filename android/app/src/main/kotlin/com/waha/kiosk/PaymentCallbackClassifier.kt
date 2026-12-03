@@ -48,15 +48,30 @@ object PaymentCallbackClassifier {
     // The ack/step buffer is either the raw code itself ("07") or a
     // space-separated hex dump ending in "... 07" (readAndSendCallbcak's
     // 6-10 word shape) — same field Geidea's sample reads as code_array[len-2].
-    private fun isBusyCode(buffer: String): Boolean {
-        val words = buffer.trim().split(" ").filter { it.isNotEmpty() }
-        val code = when {
-            words.size <= 2 -> buffer.trim()
-            words.size in 3..10 -> words[words.size - 2]
-            else -> return false
+    private fun isBusyCode(buffer: String): Boolean =
+        stepCode(buffer).equals("07", ignoreCase = true)
+
+    /** The terminal's step code in an ack/step buffer, upper case; null for a
+     *  longer buffer (a result frame). */
+    fun stepCode(buffer: String?): String? {
+        val b = buffer?.trim().orEmpty()
+        if (b.isEmpty()) return null
+        val words = b.split(" ").filter { it.isNotEmpty() }
+        return when {
+            words.size <= 2 -> b.uppercase()
+            words.size in 3..10 -> words[words.size - 2].uppercase()
+            else -> null
         }
-        return code.equals("07", ignoreCase = true)
     }
+
+    /**
+     * `51` (connection closed) or `39` (idle screen): the terminal has finished
+     * with the command. Geidea's own sample ends the transaction on `51`; a
+     * result, when there is one, always comes BEFORE them (305 of 305 in the
+     * kiosk logs, 26 Nov - 3 Dec). Seen without a result after `47` (cancelled
+     * or timed out on the terminal) and once after an undocumented `74`.
+     */
+    fun endsTheCommand(code: String?): Boolean = code == "51" || code == "39"
 
     // Geidea's error list (Geidea_Android_SDK_v1.3.0.pdf §8) in plain words,
     // checked against the decompiled SDK for 3, 8, 10, 14 and 16. 16 is worded

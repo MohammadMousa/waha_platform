@@ -57,6 +57,9 @@ The SDK calls back several times for one payment. `PaymentCallbackClassifier` de
 | Status `1`, no receipt, code `07` | Terminal busy. Final: declined |
 | Status `1` with a receipt | Final result. Approved when `TransactionStatusCode` is 1. If that field is missing, an approval code counts as approved |
 | Status `0` | SDK or terminal error. Final: declined, with the error code in the message |
+| Status `1`, no receipt, code `51` or `39`, no result before it | The terminal finished without a result (after `47`, cancelled or timed out on the terminal). With the property `terminal_abort_detection_enabled` (default off): final after a 3 s grace, shown as "cancelled on the card terminal". Off: logged only, the wait goes on |
+
+A result always came before `51 39` in the logs, and Geidea's sample also ends the transaction on `51`. A result that still arrives after such an early end is logged as `RESULT AFTER TERMINAL END` (an approval as a late approval to reconcile) and uploads the log: if that ever appears, switch the property off.
 
 The native side answers the app once, on the first final callback. An approval code is not needed for an approval. If it is missing, the kiosk sends the RRN, or `APPROVED-NO-CODE`.
 

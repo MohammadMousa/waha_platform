@@ -254,6 +254,11 @@ class GeideaTerminalBridge {
   static bool isBusyMessage(String? message) =>
       message != null && message.toLowerCase().contains('busy');
 
+  /// The native side's text when the terminal finished the payment without a
+  /// result (terminal_abort_detection_enabled). Must match MainActivity.
+  static const terminalEndMessage = 'Payment cancelled on the terminal';
+  static bool isTerminalEndMessage(String? message) => message == terminalEndMessage;
+
   static void _noteBusy() => _busyClock = (Stopwatch()..start());
 
   /// How long a new payment must still wait because the terminal said "busy".
@@ -328,6 +333,8 @@ class GeideaTerminalBridge {
       'amount': amount,
       'reference': ecrReference,
       'isPrinterEnabled': false, // kiosk has no printer
+      // Server property terminal_abort_detection_enabled (default off).
+      'endOnTerminalIdle': LocalPrefs.terminalAbortDetection,
     }).then((result) async {
       attempt.timer?.cancel();
       // Any answer from the native side (approved, declined, or an SDK error

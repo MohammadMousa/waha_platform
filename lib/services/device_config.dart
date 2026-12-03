@@ -11,6 +11,7 @@ import 'trace_log.dart';
 ///  - `terminal_timeout_seconds`      (below)
 ///  - `heartbeat_minutes`                    (see HeartbeatService.applyConfig)
 ///  - `prices_exclude_vat`                   (below)
+///  - `terminal_abort_detection_enabled`     (below)
 ///
 /// An empty config means the request failed: nothing changes, so the last
 /// known values stay in force.
@@ -46,6 +47,16 @@ class DeviceConfig {
     if (LocalPrefs.pricesExcludeVat != v) await LocalPrefs.setPricesExcludeVat(v);
   }
 
+  /// `terminal_abort_detection_enabled`: `true` ends a card payment 3 s after
+  /// the terminal reports it finished without a result; anything else, or a
+  /// missing key, is off (wait the full timeout, as before). Empty config =
+  /// request failed: nothing changes.
+  static Future<void> applyTerminalAbortDetection(Map<String, String> config) async {
+    if (config.isEmpty) return;
+    final v = (config['terminal_abort_detection_enabled'] ?? 'false').trim().toLowerCase() == 'true';
+    if (LocalPrefs.terminalAbortDetection != v) await LocalPrefs.setTerminalAbortDetection(v);
+  }
+
   /// Applies every property from a config the server actually returned.
   static Future<void> apply(Map<String, String> config) async {
     await TraceLog.applyRemoteConfig(config);
@@ -53,5 +64,6 @@ class DeviceConfig {
     await applyTerminalTimeout(config);
     await HeartbeatService.applyConfig(config);
     await applyPricesExcludeVat(config);
+    await applyTerminalAbortDetection(config);
   }
 }

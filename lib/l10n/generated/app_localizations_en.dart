@@ -410,6 +410,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get paymentDeclined => 'Payment declined';
 
   @override
+  String get paymentCancelledOnTerminal =>
+      'The payment was cancelled on the card terminal. You can try again.';
+
+  @override
   String get payNoMethods => 'No payment methods available';
 
   @override

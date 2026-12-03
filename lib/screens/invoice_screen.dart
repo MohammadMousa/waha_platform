@@ -1969,7 +1969,9 @@ class _TerminalPaymentScreenState extends State<_TerminalPaymentScreen> {
               ? l10n.terminalResultUnknown
               : GeideaTerminalBridge.isBusyMessage(result.errorMessage)
                   ? l10n.terminalBusyTryLater(GeideaTerminalBridge.busyCooldown.inSeconds)
-                  : (result.errorMessage ?? l10n.paymentDeclined);
+                  : GeideaTerminalBridge.isTerminalEndMessage(result.errorMessage)
+                      ? l10n.paymentCancelledOnTerminal
+                      : (result.errorMessage ?? l10n.paymentDeclined);
         });
         _scheduleAutoClose();
       }

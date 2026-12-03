@@ -248,6 +248,7 @@
   },
   "autoRestartNotNow": "ليس الآن",
   "autoRestartNow": "أعد التشغيل الآن",
+  "paymentCancelledOnTerminal": "تم إلغاء الدفع على جهاز البطاقة. يمكنك المحاولة مرة أخرى.",
   "terminalBusyTryLater": "جهاز الدفع غير جاهز. يرجى المحاولة مرة أخرى بعد {seconds} ثوانٍ.",
   "@terminalBusyTryLater": {
     "placeholders": {

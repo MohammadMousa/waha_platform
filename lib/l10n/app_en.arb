@@ -155,6 +155,7 @@
   "settingsShowCartMenuKiosk": "Show cart menu in Kiosk mode",
 
   "paymentDeclined": "Payment declined",
+  "paymentCancelledOnTerminal": "The payment was cancelled on the card terminal. You can try again.",
   "payNoMethods": "No payment methods available",
   "successPaid": "Paid",
   "successNewOrder": "New Order",

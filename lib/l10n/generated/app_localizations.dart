@@ -734,6 +734,12 @@ abstract class AppLocalizations {
   /// **'Payment declined'**
   String get paymentDeclined;
 
+  /// No description provided for @paymentCancelledOnTerminal.
+  ///
+  /// In en, this message translates to:
+  /// **'The payment was cancelled on the card terminal. You can try again.'**
+  String get paymentCancelledOnTerminal;
+
   /// No description provided for @payNoMethods.
   ///
   /// In en, this message translates to:

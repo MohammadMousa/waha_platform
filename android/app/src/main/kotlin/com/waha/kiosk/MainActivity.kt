@@ -566,7 +566,8 @@ class MainActivity : FlutterActivity() {
                         val amount = call.argument<Double>("amount") ?: 0.0
                         val reference = call.argument<String>("reference") ?: ""
                         val isPrinterEnabled = call.argument<Boolean>("isPrinterEnabled") ?: false
-                        startPayment(amount, reference, isPrinterEnabled) { response ->
+                        val endOnTerminalIdle = call.argument<Boolean>("endOnTerminalIdle") ?: false
+                        startPayment(amount, reference, isPrinterEnabled, endOnTerminalIdle) { response ->
                             runOnUiThread { result.success(response) }
                         }
                     }
@@ -1085,6 +1086,11 @@ class MainActivity : FlutterActivity() {
     // reconnect into a failed sale.
     private val PORT_OPEN_WAIT_MS = 15_000L
 
+    // How long a payment still waits for a result after the terminal said it
+    // finished without one (51/39). Results always came before those codes.
+    private val TERMINAL_END_GRACE_MS = 3_000L
+    private val TERMINAL_END_MESSAGE = "Payment cancelled on the terminal"
+
     // One automatic connect attempt at a time — see ConnectGate.
     private val connectGate = ConnectGate(clock = { SystemClock.elapsedRealtime() })
 
@@ -1099,6 +1105,7 @@ class MainActivity : FlutterActivity() {
         amount: Double,
         reference: String,
         isPrinterEnabled: Boolean,
+        endOnTerminalIdle: Boolean,
         callback: (Map<String, Any?>) -> Unit
     ) {
         val responder = terminalResponder
@@ -1133,6 +1140,14 @@ class MainActivity : FlutterActivity() {
         // PAYMENT LATE APPROVAL breadcrumb below.
         val answered = AtomicBoolean(false)
         val ackSent = AtomicBoolean(false)
+        // The terminal said it finished (51/39) with no result: see
+        // PaymentCallbackClassifier.endsTheCommand. With the organization
+        // property terminal_abort_detection_enabled the wait ends after
+        // TERMINAL_END_GRACE_MS instead of the full timeout; without it this is
+        // only logged. endedEarly marks an attempt we answered that way, so a
+        // result that still came afterwards is reported loudly.
+        val terminalEndSeen = AtomicBoolean(false)
+        val endedEarly = AtomicBoolean(false)
         val responseCallback = object : Callback<Any?>() {
             override fun call(): Any? {
                 @Suppress("UNCHECKED_CAST")
@@ -1146,6 +1161,31 @@ class MainActivity : FlutterActivity() {
                 )
                 if (result.outcome == PaymentCallbackClassifier.Outcome.PROGRESS) {
                     logTrace("startPayment: progress only (ack / step codes) — still waiting for the final result")
+                    val step = PaymentCallbackClassifier.stepCode(response.getOrNull(3))
+                    if (response.getOrNull(0) == "1" && PaymentCallbackClassifier.endsTheCommand(step) &&
+                        !answered.get() && terminalEndSeen.compareAndSet(false, true)
+                    ) {
+                        val at = SystemClock.elapsedRealtime() - startedAt
+                        if (!endOnTerminalIdle) {
+                            logTrace("TERMINAL END WITHOUT RESULT: code $step after ${at}ms — still waiting (terminal_abort_detection_enabled is off)")
+                        } else {
+                            logTrace("TERMINAL END WITHOUT RESULT: code $step after ${at}ms — ending the payment in ${TERMINAL_END_GRACE_MS}ms unless a result comes")
+                            Handler(Looper.getMainLooper()).postDelayed({
+                                if (!answered.compareAndSet(false, true)) return@postDelayed
+                                endedEarly.set(true)
+                                stopPaymentHeartbeat()
+                                lastPaymentCalledBack = true
+                                logTrace("PAYMENT VERDICT: ended on the terminal without a result (code $step) — not charged per the terminal; reported as cancelled")
+                                logTrace("PAYMENT TIMELINE\n" + TerminalDiagnostics.timeline(paymentStartEpoch))
+                                callback(mapOf(
+                                    "status" to "declined",
+                                    "receipt" to TERMINAL_END_MESSAGE,
+                                    "details" to emptyMap<String, Any?>(),
+                                    "buffer" to (response.getOrNull(3) ?: ""),
+                                ))
+                            }, TERMINAL_END_GRACE_MS)
+                        }
+                    }
                     // The terminal's first word back for THIS payment (status "1"
                     // with a non-empty code buffer; a stale callback of an older
                     // payment has an empty buffer or an older start time). Tell the
@@ -1160,7 +1200,19 @@ class MainActivity : FlutterActivity() {
                     return null
                 }
                 if (!answered.compareAndSet(false, true)) {
-                    logTrace("startPayment: extra callback after the result was already delivered — ignored")
+                    if (endedEarly.get()) {
+                        // Never seen in the logs. If it happens the early end is
+                        // wrong: switch terminal_abort_detection_enabled off.
+                        val approvedLate = result.outcome == PaymentCallbackClassifier.Outcome.APPROVED
+                        logTrace("RESULT AFTER TERMINAL END: outcome=${result.outcome} reference=$reference amount=$amount — " +
+                            if (approvedLate) "PAYMENT LATE APPROVAL: the customer HAS PAID but was told the payment was cancelled; reconcile by hand" else "nothing was charged")
+                        try {
+                            AutoLogUploader.trigger(applicationContext, "payment:result-after-terminal-end") { logTrace(it) }
+                        } catch (_: Throwable) {
+                        }
+                    } else {
+                        logTrace("startPayment: extra callback after the result was already delivered — ignored")
+                    }
                     return null
                 }
                 stopPaymentHeartbeat()

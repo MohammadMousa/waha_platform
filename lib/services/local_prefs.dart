@@ -446,6 +446,15 @@ class LocalPrefs {
   static Future<void> setPricesExcludeVat(bool value) =>
       _p.setBool(_kPricesExcludeVat, value);
 
+  // Organization property `terminal_abort_detection_enabled` (missing = false):
+  // when the terminal reports it finished a payment without a result (codes
+  // 51/39), end the wait after 3 s instead of the full terminal timeout. Only
+  // values the server actually returned are kept.
+  static const _kTerminalAbortDetection = 'waha.terminal_abort_detection';
+  static bool get terminalAbortDetection => _prefs?.getBool(_kTerminalAbortDetection) ?? false;
+  static Future<void> setTerminalAbortDetection(bool value) =>
+      _p.setBool(_kTerminalAbortDetection, value);
+
   // When the last pull / send was tried (even one that found nothing new or
   // failed), as milliseconds since 1970. The offline panels show it next to
   // the "last successful" time, so a quiet pull never looks stale. Kept in
