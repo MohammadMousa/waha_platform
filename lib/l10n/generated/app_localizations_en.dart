@@ -337,6 +337,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'The orders are kept and will be sent once the device is signed in again.';
 
   @override
+  String ordersUnpaid(String waiting, String refused) {
+    return 'Unpaid orders: $waiting waiting, $refused refused (sent again once paid)';
+  }
+
+  @override
   String get ordersNoFailed => 'No failed orders.';
 
   @override

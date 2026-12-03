@@ -123,6 +123,8 @@
   "@ordersTitle": { "placeholders": { "pending": { "type": "String" }, "dead": { "type": "String" } } },
   "ordersAuthStopped": "Sending is stopped: the server refused this device's session.",
   "ordersAuthStoppedHint": "The orders are kept and will be sent once the device is signed in again.",
+  "ordersUnpaid": "Unpaid orders: {waiting} waiting, {refused} refused (sent again once paid)",
+  "@ordersUnpaid": { "placeholders": { "waiting": { "type": "String" }, "refused": { "type": "String" } } },
   "ordersNoFailed": "No failed orders.",
   "ordersTotal": "{ref}   total {amount} {currency}",
   "@ordersTotal": { "placeholders": { "ref": { "type": "String" }, "amount": { "type": "String" }, "currency": { "type": "String" } } },

@@ -29,6 +29,8 @@ class SyncSettings {
   final bool unpaidCleanup;
   final int cleanupDays; // 1..365
   final bool auditCleanup;
+  // push_paid_orders_only: false also sends unpaid orders on the timer.
+  final bool pushPaidOrdersOnly;
 
   const SyncSettings({
     this.startDelay = const Duration(seconds: 60),
@@ -48,6 +50,7 @@ class SyncSettings {
     this.unpaidCleanup = false,
     this.cleanupDays = 15,
     this.auditCleanup = false,
+    this.pushPaidOrdersOnly = true,
   });
 
   factory SyncSettings.fromConfig(Map<String, String> c) {
@@ -71,6 +74,8 @@ class SyncSettings {
       unpaidCleanup: (c['offline_unpaid_cleanup_enabled'] ?? 'false').toLowerCase() == 'true',
       cleanupDays: n('offline_unpaid_cleanup_days_offset', 15).clamp(1, 365),
       auditCleanup: (c['offline_audit_cleanup'] ?? 'false').toLowerCase() == 'true',
+      // Anything but an explicit false keeps the default (paid orders only).
+      pushPaidOrdersOnly: (c['push_paid_orders_only'] ?? 'true').toLowerCase() != 'false',
     );
   }
 }

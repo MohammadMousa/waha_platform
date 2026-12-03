@@ -332,6 +332,11 @@ class AppLocalizationsAr extends AppLocalizations {
       'الطلبات محفوظة وسيتم إرسالها بعد تسجيل دخول الجهاز من جديد.';
 
   @override
+  String ordersUnpaid(String waiting, String refused) {
+    return 'طلبات غير مدفوعة: $waiting بالانتظار، $refused مرفوضة (تُرسل مجدداً بعد الدفع)';
+  }
+
+  @override
   String get ordersNoFailed => 'لا توجد طلبات فاشلة.';
 
   @override

@@ -620,6 +620,12 @@ abstract class AppLocalizations {
   /// **'The orders are kept and will be sent once the device is signed in again.'**
   String get ordersAuthStoppedHint;
 
+  /// No description provided for @ordersUnpaid.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpaid orders: {waiting} waiting, {refused} refused (sent again once paid)'**
+  String ordersUnpaid(String waiting, String refused);
+
   /// No description provided for @ordersNoFailed.
   ///
   /// In en, this message translates to:

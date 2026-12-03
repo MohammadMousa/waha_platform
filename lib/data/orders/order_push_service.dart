@@ -112,7 +112,8 @@ enum UnpaidSendResult {
   refused,
 }
 
-/// Sends paid local orders to the server. Runs on its own timer and is never
+/// Sends paid local orders to the server, and unpaid ones too when
+/// push_paid_orders_only is false. Runs on its own timer and is never
 /// paused by customer activity. A rejected order goes to the dead-letter list
 /// (kept in the database) and the others keep going.
 class OrderPushService extends ChangeNotifier {
@@ -246,6 +247,7 @@ class OrderPushService extends ChangeNotifier {
     var attempted = false;
     var sent = 0;
     var rejected = 0;
+    var payNow = false;
     try {
       final nowIso = _now().toIso8601String();
       // A retry time further away than the longest back-off (plus its jitter)
@@ -334,6 +336,55 @@ class OrderPushService extends ChangeNotifier {
         }
         notifyListeners();
       }
+      // Unpaid orders, only when push_paid_orders_only is false. Last, so they
+      // never hold up a paid order. Handled apart from the paid ones: see
+      // [_markUnpaidSent] and [_markUnpaidRefused].
+      if (!s.pushPaidOrdersOnly) {
+        final unpaidDue = await (db.select(db.localOrders)
+              ..where((t) =>
+                  t.syncState.equals('LOCAL') &
+                  t.status.equals('CREATED') &
+                  t.lastErrorCode.isNull() &
+                  (t.nextAttemptAt.isNull() |
+                      t.nextAttemptAt.isSmallerOrEqualValue(nowIso) |
+                      t.nextAttemptAt.isBiggerThanValue(farIso)))
+              ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
+            .get();
+        for (final o in unpaidDue) {
+          attempted = true;
+          final outcome = await _send(token, await svc.buildPushBody(o.orderId));
+          switch (outcome) {
+            case PushAccepted():
+              authBlocked = false;
+              if (await _markUnpaidSent(db, o.orderId, outcome.displayId)) {
+                payNow = true;
+                TraceLog.log('Push: unpaid ${o.orderReference} ${outcome.result}; '
+                    'it was paid meanwhile, its payment is sent next');
+              } else {
+                TraceLog.log('Push: unpaid ${o.orderReference} ${outcome.result}');
+              }
+              sent++;
+            case PushRejected():
+              await _markUnpaidRefused(db, o.orderId, outcome.code, outcome.message);
+              TraceLog.log('Push: unpaid ${o.orderReference} refused ${outcome.code}; '
+                  'not sent again unless it is paid');
+            case PushRetry():
+              // Only while still unpaid; markPaid clears it if paid later.
+              await _markRetry(db, o, outcome.message, outcome.retryAfter, onlyIfState: 'LOCAL');
+              TraceLog.log('Push: unpaid ${o.orderReference} will retry: ${outcome.message}');
+              notifyListeners();
+              return lastResult = RunResult(RunKind.failed,
+                  count: sent, rejected: rejected, detail: _short(outcome.message));
+            case PushAuthStop():
+              authBlocked = true;
+              TraceLog.log('Push: ${outcome.status}, stopping; orders kept');
+              notifyListeners();
+              return lastResult = RunResult(RunKind.authStopped,
+                  count: sent, rejected: rejected);
+          }
+          notifyListeners();
+        }
+      }
       return lastResult =
           RunResult(RunKind.done, count: sent, rejected: rejected);
     } finally {
@@ -345,6 +396,9 @@ class OrderPushService extends ChangeNotifier {
         final cb = _onAttempt;
         if (cb != null) unawaited(cb());
       }
+      // An order paid while it was being sent unpaid: send its payment now,
+      // not at the next timer.
+      if (payNow) unawaited(pushPending());
     }
   }
 
@@ -412,6 +466,53 @@ class OrderPushService extends ChangeNotifier {
     );
   }
 
+  /// An unpaid order the server accepted. The order was sent with no
+  /// payment, so the payments are never marked here. If it is still unpaid it
+  /// becomes SYNCED. If the customer paid while it was being sent, markPaid
+  /// has already moved it to PENDING: it becomes PAY_PENDING, so only the
+  /// payment is sent next. True in that second case.
+  Future<bool> _markUnpaidSent(AppDatabase db, String id, int? displayId) async {
+    final at = _now().toIso8601String();
+    final number = displayId == null ? const Value<int?>.absent() : Value(displayId);
+    return db.transaction(() async {
+      final stillUnpaid = await (db.update(db.localOrders)
+            ..where((t) => t.orderId.equals(id) & t.syncState.equals('LOCAL')))
+          .write(LocalOrdersCompanion(
+        syncState: const Value('SYNCED'),
+        displayId: number,
+        syncedAt: Value(at),
+        attempts: const Value(0),
+        nextAttemptAt: const Value(null),
+        lastErrorCode: const Value(null),
+        lastError: const Value(null),
+      ));
+      if (stillUnpaid > 0) return false;
+      final paidMeanwhile = await (db.update(db.localOrders)
+            ..where((t) => t.orderId.equals(id) & t.syncState.equals('PENDING')))
+          .write(LocalOrdersCompanion(
+        syncState: const Value('PAY_PENDING'),
+        displayId: number,
+        attempts: const Value(0),
+        nextAttemptAt: const Value(null),
+      ));
+      return paidMeanwhile > 0;
+    });
+  }
+
+  /// The server refused an unpaid order. It is NOT dead-lettered: a dead
+  /// order stays dead when paid, and its payment would never be sent. It
+  /// stays LOCAL with the error kept, and the unpaid pass skips it from now
+  /// on. If it is paid, markPaid clears the error and it is sent as a paid
+  /// order (dead-lettered then if the server refuses it again).
+  Future<void> _markUnpaidRefused(AppDatabase db, String id, String code, String msg) =>
+      (db.update(db.localOrders)
+            ..where((t) => t.orderId.equals(id) & t.syncState.equals('LOCAL')))
+          .write(LocalOrdersCompanion(
+        lastErrorCode: Value(code),
+        lastError: Value(msg),
+        nextAttemptAt: const Value(null),
+      ));
+
   Future<void> _markDead(AppDatabase db, String id, String code, String msg) =>
       (db.update(db.localOrders)..where((t) => t.orderId.equals(id))).write(
         LocalOrdersCompanion(
@@ -422,7 +523,10 @@ class OrderPushService extends ChangeNotifier {
         ),
       );
 
-  Future<void> _markRetry(AppDatabase db, LocalOrder o, String msg, Duration? retryAfter) {
+  /// [onlyIfState]: write only while the order is still in that state (the
+  /// unpaid pass, so an order paid meanwhile gets no retry time).
+  Future<void> _markRetry(AppDatabase db, LocalOrder o, String msg, Duration? retryAfter,
+      {String? onlyIfState}) {
     final s = _settings();
     final attempts = o.attempts + 1;
     // Back-off with about 20% random jitter, never shorter than a Retry-After.
@@ -430,13 +534,27 @@ class OrderPushService extends ChangeNotifier {
         pushBackoff(attempts, s.pushInterval, s.pushRetryMaxDelay), 0.20, _random);
     if (retryAfter != null && retryAfter > wait) wait = retryAfter;
     final next = _now().add(wait);
-    return (db.update(db.localOrders)..where((t) => t.orderId.equals(o.orderId))).write(
+    return (db.update(db.localOrders)
+          ..where((t) =>
+              t.orderId.equals(o.orderId) &
+              (onlyIfState == null ? const Constant(true) : t.syncState.equals(onlyIfState))))
+        .write(
       LocalOrdersCompanion(
         attempts: Value(attempts),
         nextAttemptAt: Value(next.toIso8601String()),
         lastError: Value(msg),
       ),
     );
+  }
+
+  /// Unpaid orders not yet on the server (both those waiting to be sent and
+  /// those the server refused), for the Settings panel.
+  Future<List<LocalOrder>> unpaidOrders() {
+    final db = _db!;
+    return (db.select(db.localOrders)
+          ..where((t) => t.syncState.equals('LOCAL') & t.status.equals('CREATED'))
+          ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
+        .get();
   }
 
   // ---- Dead-letter list ----------------------------------------------------

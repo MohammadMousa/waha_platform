@@ -110,6 +110,8 @@
   "ordersTitle": "طلبات للإرسال ({pending} بالانتظار، {dead} فاشلة)",
   "ordersAuthStopped": "توقف الإرسال: رفض الخادم جلسة هذا الجهاز.",
   "ordersAuthStoppedHint": "الطلبات محفوظة وسيتم إرسالها بعد تسجيل دخول الجهاز من جديد.",
+  "ordersUnpaid": "طلبات غير مدفوعة: {waiting} بالانتظار، {refused} مرفوضة (تُرسل مجدداً بعد الدفع)",
+  "@ordersUnpaid": { "placeholders": { "waiting": { "type": "String" }, "refused": { "type": "String" } } },
   "ordersNoFailed": "لا توجد طلبات فاشلة.",
   "ordersTotal": "{ref}   الإجمالي {amount} {currency}",
   "ordersMade": "أُنشئ {at}",

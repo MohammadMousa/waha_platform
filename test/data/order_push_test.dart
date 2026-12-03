@@ -79,12 +79,19 @@ void main() {
     late http.Response Function(http.Request) respond;
     String? token = 'tok';
 
-    OrderPushService makeService() => OrderPushService.test(
+    // Runs inside the HTTP call, after the request is recorded: lets a test
+    // pay an order while it is being sent.
+    Future<void> Function()? duringSend;
+
+    OrderPushService makeService({bool paidOnly = true}) => OrderPushService.test(
           client: MockClient((req) async {
             sent.add(req);
+            final d = duringSend;
+            if (d != null) await d();
             return respond(req);
           }),
           database: db,
+          settings: SyncSettings(pushPaidOrdersOnly: paidOnly),
           token: () => token,
           now: () => clock,
         );
@@ -109,6 +116,7 @@ void main() {
       clock = DateTime.utc(2026, 11, 6, 10);
       sent = [];
       token = 'tok';
+      duringSend = null;
       await saveDeviceConfig(db, {
         'deviceId': 3, 'deviceNo': 1, 'storeId': 5, 'organizationId': 1,
         'currency': 'SAR', 'vatRate': 0.15, 'pricesIncludeVat': true,
@@ -218,6 +226,130 @@ void main() {
       ]);
       await makeService().pushPending();
       expect(sent, isEmpty);
+    });
+
+    group('sending unpaid orders on the timer (push_paid_orders_only false)', () {
+      const card = PaidPayment(provider: 'terminal', authCode: '1', providerReference: 'r');
+      Future<LocalOrder> unpaid(LocalOrderService svc) async {
+        clock = clock.add(const Duration(minutes: 1));
+        return svc.createOrder(lines: const [
+          NewOrderLine(productId: 11, quantity: 2, unitPrice: '5.00'),
+        ]);
+      }
+
+      test('with the setting true, unpaid orders are still never sent', () async {
+        final svc = LocalOrderService(db, now: () => clock);
+        await unpaid(svc);
+        await makeService(paidOnly: true).pushPending();
+        expect(sent, isEmpty);
+      });
+
+      test('an unpaid order is sent with no payments and becomes SYNCED', () async {
+        final svc = LocalOrderService(db, now: () => clock);
+        final o = await unpaid(svc);
+        final push = makeService(paidOnly: false);
+        await push.pushPending();
+        expect(sent.length, 1);
+        final body = jsonDecode(sent.single.body) as Map<String, dynamic>;
+        expect(body['status'], 'CREATED');
+        expect(body['payments'], isEmpty);
+        final saved = await byId(o.orderId);
+        expect(saved.syncState, 'SYNCED');
+        expect(saved.displayId, 96073);
+        await push.pushPending();
+        expect(sent.length, 1, reason: 'never sent twice');
+      });
+
+      test('paid orders go first', () async {
+        final svc = LocalOrderService(db, now: () => clock);
+        final u = await unpaid(svc);
+        final p = await paidOrder(svc);
+        await makeService(paidOnly: false).pushPending();
+        final ids = [for (final r in sent) (jsonDecode(r.body) as Map)['orderId']];
+        expect(ids, [p.orderId, u.orderId]);
+      });
+
+      test('paid while being sent: the payment is not marked sent and goes out as payment only',
+          () async {
+        final svc = LocalOrderService(db, now: () => clock);
+        final o = await unpaid(svc);
+        duringSend = () async {
+          duringSend = null;
+          await svc.markPaid(o.orderId, card, paymentId: 'p1');
+        };
+        await makeService(paidOnly: false).pushPending();
+        await pumpEventQueue();
+        final pays = await db.select(db.localPayments).get();
+        expect(sent.length, 2);
+        expect(sent.last.url.path, '/api/sync/orders/${o.orderId}/payments');
+        expect((await byId(o.orderId)).syncState, 'SYNCED');
+        expect(pays.single.syncedAt, isNotNull);
+      });
+
+      test('a payment answered before the reply is never lost when the payment send fails',
+          () async {
+        final svc = LocalOrderService(db, now: () => clock);
+        final o = await unpaid(svc);
+        duringSend = () async {
+          duringSend = null;
+          await svc.markPaid(o.orderId, card, paymentId: 'p1');
+          respond = (r) => r.url.path.endsWith('/payments')
+              ? json(503, {'error': 'BUSY', 'message': 'm'})
+              : json(200, {'result': 'CREATED', 'displayId': 96073});
+        };
+        await makeService(paidOnly: false).pushPending();
+        await pumpEventQueue();
+        expect((await byId(o.orderId)).syncState, 'PAY_PENDING');
+        expect((await db.select(db.localPayments).get()).single.syncedAt, isNull);
+      });
+
+      test('a failed unpaid send that is then paid is sent at once, without its wait', () async {
+        final svc = LocalOrderService(db, now: () => clock);
+        final o = await unpaid(svc);
+        respond = (r) => json(503, {'error': 'BUSY', 'message': 'm'});
+        final push = makeService(paidOnly: false);
+        await push.pushPending();
+        expect((await byId(o.orderId)).nextAttemptAt, isNotNull);
+        await svc.markPaid(o.orderId, card, paymentId: 'p1');
+        final paid = await byId(o.orderId);
+        expect((paid.syncState, paid.nextAttemptAt, paid.attempts), ('PENDING', null, 0));
+        respond = (r) => json(200, {'result': 'CREATED', 'displayId': 5});
+        await push.pushPending();
+        expect((await byId(o.orderId)).syncState, 'SYNCED');
+      });
+
+      test('paid during a failed send: no retry time lands on the paid order', () async {
+        final svc = LocalOrderService(db, now: () => clock);
+        final o = await unpaid(svc);
+        respond = (r) => json(503, {'error': 'BUSY', 'message': 'm'});
+        duringSend = () async {
+          duringSend = null;
+          await svc.markPaid(o.orderId, card, paymentId: 'p1');
+        };
+        await makeService(paidOnly: false).pushPending();
+        final saved = await byId(o.orderId);
+        expect((saved.syncState, saved.nextAttemptAt), ('PENDING', null));
+      });
+
+      test('a refused unpaid order is not dead-lettered, not retried, and sent once paid',
+          () async {
+        final svc = LocalOrderService(db, now: () => clock);
+        final o = await unpaid(svc);
+        respond = (r) => json(422, {'error': 'PRODUCT_NOT_FOUND', 'message': 'm', 'retryable': false});
+        final push = makeService(paidOnly: false);
+        await push.pushPending();
+        var saved = await byId(o.orderId);
+        expect((saved.syncState, saved.lastErrorCode), ('LOCAL', 'PRODUCT_NOT_FOUND'));
+        expect((await orderCounts(db)).dead, 0);
+        await push.pushPending();
+        expect(sent.length, 1, reason: 'not sent again while unpaid');
+        await svc.markPaid(o.orderId, card, paymentId: 'p1');
+        saved = await byId(o.orderId);
+        expect((saved.syncState, saved.lastErrorCode), ('PENDING', null));
+        respond = (r) => json(200, {'result': 'CREATED', 'displayId': 5});
+        await push.pushPending();
+        expect((await byId(o.orderId)).syncState, 'SYNCED');
+      });
     });
 
     test('a rejected order is dead-lettered and the next one is still sent', () async {
@@ -438,6 +570,10 @@ void main() {
     expect(s.pushTimeout, const Duration(seconds: 20));
     expect(s.pushRetryMaxDelay, const Duration(minutes: 5));
     expect(s.offlineMode, true);
+    expect(s.pushPaidOrdersOnly, true, reason: 'missing means paid only');
+    expect(SyncSettings.fromConfig({'push_paid_orders_only': 'false'}).pushPaidOrdersOnly, false);
+    expect(SyncSettings.fromConfig({'push_paid_orders_only': 'FALSE'}).pushPaidOrdersOnly, false);
+    expect(SyncSettings.fromConfig({'push_paid_orders_only': 'garbage'}).pushPaidOrdersOnly, true);
     expect(const SyncSettings().pushInterval, const Duration(minutes: 3));
     expect(const SyncSettings().interval, const Duration(minutes: 60));
   });

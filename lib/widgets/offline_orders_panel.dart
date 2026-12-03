@@ -12,7 +12,9 @@ import 'run_result_text.dart';
 
 /// Settings section for orders made on the device: how many wait to be sent,
 /// the failed ones (dead-letter list) with a Retry button, and a warning when
-/// sending is stopped because the session was refused.
+/// sending is stopped because the session was refused. When unpaid orders
+/// are sent too (push_paid_orders_only false): how many wait, and the ones
+/// the server refused.
 class OfflineOrdersPanel extends StatefulWidget {
   const OfflineOrdersPanel({super.key});
 
@@ -24,6 +26,8 @@ class _OfflineOrdersPanelState extends State<OfflineOrdersPanel> {
   final _push = OrderPushService.instance;
   OrderCounts _counts = const OrderCounts(0, 0, null);
   List<LocalOrder> _dead = [];
+  // Only filled when push_paid_orders_only is false (unpaid orders are sent).
+  List<LocalOrder> _unpaid = [];
   Timer? _tick;
 
   @override
@@ -47,10 +51,14 @@ class _OfflineOrdersPanelState extends State<OfflineOrdersPanel> {
   Future<void> _load() async {
     final counts = await orderCounts(SyncService.instance.db);
     final dead = await _push.deadOrders();
+    final unpaid = SyncService.instance.settings.pushPaidOrdersOnly
+        ? const <LocalOrder>[]
+        : await _push.unpaidOrders();
     if (!mounted) return;
     setState(() {
       _counts = counts;
       _dead = dead;
+      _unpaid = unpaid;
     });
   }
 
@@ -69,6 +77,8 @@ class _OfflineOrdersPanelState extends State<OfflineOrdersPanel> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
     final last = _push.lastResult;
+    final showUnpaid = !SyncService.instance.settings.pushPaidOrdersOnly;
+    final refused = [for (final o in _unpaid) if (o.lastErrorCode != null) o];
     final lastAt = _push.lastResultAt;
     return Card(
       child: ExpansionTile(
@@ -120,6 +130,25 @@ class _OfflineOrdersPanelState extends State<OfflineOrdersPanel> {
                   child: Text(l.ordersRetry),
                 ),
               ),
+          // Unpaid orders, when they are sent too. A refused one has no Retry:
+          // it is sent again by itself once it is paid.
+          if (showUnpaid) ...[
+            ListTile(
+              dense: true,
+              leading: const Icon(Icons.receipt_long_outlined),
+              title: Text(l.ordersUnpaid(
+                  '${_unpaid.length - refused.length}', '${refused.length}')),
+            ),
+            for (final o in refused)
+              ListTile(
+                dense: true,
+                title: Text(l.ordersTotal(
+                    o.orderReference, o.totalAmount, o.currency)),
+                subtitle: Text(
+                    '${o.lastErrorCode ?? ''} ${o.lastError ?? ''}\n${l.ordersMade(o.createdAt)}'),
+                isThreeLine: true,
+              ),
+          ],
           Padding(
             padding: const EdgeInsets.all(12),
             child: Align(

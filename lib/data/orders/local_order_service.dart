@@ -182,6 +182,13 @@ class LocalOrderService {
           'SYNCED' => 'PAY_PENDING',
           _ => 'PENDING',
         }),
+        // An unpaid order the timer could not send carries a retry time or a
+        // refusal. Now that it is paid it starts fresh, so the paid push sends
+        // it at once. (Without the unpaid push these are already empty.)
+        nextAttemptAt: order.syncState == 'LOCAL' ? const Value(null) : const Value.absent(),
+        attempts: order.syncState == 'LOCAL' ? const Value(0) : const Value.absent(),
+        lastErrorCode: order.syncState == 'LOCAL' ? const Value(null) : const Value.absent(),
+        lastError: order.syncState == 'LOCAL' ? const Value(null) : const Value.absent(),
       ));
     });
   }
