@@ -500,23 +500,17 @@ abstract class AppLocalizations {
   /// **'Offline mode on this device'**
   String get customModeLevel;
 
-  /// No description provided for @customModeConfirmTitle.
+  /// No description provided for @customModeApplied.
   ///
   /// In en, this message translates to:
-  /// **'Restart the app?'**
-  String get customModeConfirmTitle;
+  /// **'Offline mode is now {mode}'**
+  String customModeApplied(String mode);
 
-  /// No description provided for @customModeConfirmBody.
+  /// No description provided for @customModePick.
   ///
   /// In en, this message translates to:
-  /// **'The offline mode becomes {mode}. The app restarts now to apply it, and any open cart is discarded.'**
-  String customModeConfirmBody(String mode);
-
-  /// No description provided for @customModeRestart.
-  ///
-  /// In en, this message translates to:
-  /// **'Restart'**
-  String get customModeRestart;
+  /// **'Pick a mode'**
+  String get customModePick;
 
   /// No description provided for @offlineLevelOff.
   ///

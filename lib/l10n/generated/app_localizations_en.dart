@@ -257,15 +257,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get customModeLevel => 'Offline mode on this device';
 
   @override
-  String get customModeConfirmTitle => 'Restart the app?';
-
-  @override
-  String customModeConfirmBody(String mode) {
-    return 'The offline mode becomes $mode. The app restarts now to apply it, and any open cart is discarded.';
+  String customModeApplied(String mode) {
+    return 'Offline mode is now $mode';
   }
 
   @override
-  String get customModeRestart => 'Restart';
+  String get customModePick => 'Pick a mode';
 
   @override
   String get offlineLevelOff => 'Off';

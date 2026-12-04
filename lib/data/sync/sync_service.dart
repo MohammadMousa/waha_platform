@@ -211,6 +211,25 @@ class SyncService extends ChangeNotifier {
     } catch (_) {/* keep the last settings */}
   }
 
+  /// Custom Mode was changed in Settings: use the new mode now, the same way
+  /// a new server `offline_mode` is taken up (the device's choice wins inside
+  /// [SyncSettings.fromConfig]). Screens read the mode live; a switch to
+  /// `full` starts the pull soon.
+  void applyModeChange() {
+    final was = _settings.offlineLevel;
+    _settings = SyncSettings.fromConfig(LocalPrefs.savedConfig);
+    _lastLevel = _settings.offlineLevel;
+    TraceLog.log('Sync: offline mode ${was.name} -> ${_lastLevel!.name} (Custom Mode)');
+    if (was != OfflineLevel.full && _lastLevel == OfflineLevel.full) {
+      if (_running) {
+        _pullSoon = true;
+      } else {
+        _schedule(SyncSchedule.reconnectDelay(_random));
+      }
+    }
+    notifyListeners();
+  }
+
   void _schedule(Duration d) {
     _timer?.cancel();
     _timer = Timer(d, () => unawaited(runOnce()));

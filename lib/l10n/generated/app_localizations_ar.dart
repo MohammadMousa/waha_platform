@@ -253,15 +253,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get customModeLevel => 'وضع عدم الاتصال على هذا الجهاز';
 
   @override
-  String get customModeConfirmTitle => 'إعادة تشغيل التطبيق؟';
-
-  @override
-  String customModeConfirmBody(String mode) {
-    return 'يصبح وضع عدم الاتصال $mode. يُعاد تشغيل التطبيق الآن لتطبيقه، وتُلغى أي سلة مفتوحة.';
+  String customModeApplied(String mode) {
+    return 'وضع عدم الاتصال الآن: $mode';
   }
 
   @override
-  String get customModeRestart => 'إعادة التشغيل';
+  String get customModePick => 'اختر الوضع';
 
   @override
   String get offlineLevelOff => 'متوقف';
