@@ -783,8 +783,8 @@ class _DevToolsPanelState extends State<_DevToolsPanel> {
 
                   // Diagnostic trace logging — writes timestamped lines to
                   // waha_trace.log (native side, see MainActivity.logTrace)
-                  // for crash investigation, readable via the separate
-                  // "Waha Startup Log" home-screen icon (CrashLogActivity).
+                  // for crash investigation, readable via "Open log viewer"
+                  // below (CrashLogActivity).
                   // Off by default — this shouldn't write to disk forever
                   // on every kiosk in the field. Persisted, so this survives
                   // restart (unlike Fake Payment Terminal above).
@@ -794,7 +794,7 @@ class _DevToolsPanelState extends State<_DevToolsPanel> {
                     contentPadding: EdgeInsets.zero,
                     dense: true,
                     title: const TitleWithInfo('Enable trace logging',
-                        'Writes startup/crash trace lines to a log file, readable via the separate "Logger" icon on the home screen/app drawer. Off by default — only turn on while actively diagnosing an issue.'),
+                        'Writes startup/crash trace lines to a log file, readable via "Open log viewer" below. Off by default — only turn on while actively diagnosing an issue.'),
                     subtitle: const Text(
                         'Writes trace lines to a log file (off by default)',
                         maxLines: 1,

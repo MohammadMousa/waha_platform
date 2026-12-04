@@ -16,18 +16,15 @@ import android.widget.Toast
 import java.io.File
 
 /**
- * Diagnostic-only, temporary: a plain Activity with its own launcher icon,
- * deliberately NOT a FlutterActivity and touching none of MainActivity's
- * Geidea/USB code — nothing here can fail for the same reasons MainActivity
- * fails to start. Reachable directly from the home screen/app drawer
- * regardless of whether MainActivity can start at all, so the trace trail
+ * Log viewer: a plain Activity, deliberately NOT a FlutterActivity and
+ * touching none of MainActivity's Geidea/USB code. It has no home-screen icon
+ * any more: it is opened from Settings ("Open log viewer"). The trace trail
  * written by MainActivity.logTrace() (native side) and TraceLog (Dart
- * side, via the logTrace method channel case) before it died is still
- * readable and photographable/copyable/shareable — see the button rows
- * below. Both logTrace() and TraceLog respect LocalPrefs.loggingEnabled
- * (false by default); this screen just displays whatever's already there
- * regardless of the current flag value. Remove once the startup crash is
- * root-caused and fixed (alongside the rest of the trace-logging system).
+ * side, via the logTrace method channel case) is readable and
+ * copyable/shareable — see the button rows below. Both logTrace() and
+ * TraceLog respect LocalPrefs.loggingEnabled (false by default); this screen
+ * just displays whatever's already there regardless of the current flag
+ * value.
  *
  * Five actions in two rows, because a single row of five no longer fits the
  * kiosk's screen width: Reload / Copy / Share on top, Upload / Clear below.

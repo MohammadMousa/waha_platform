@@ -38,7 +38,7 @@ The file is `waha_trace.log`. Above 3 MB it is cut to the newest 1.5 MB. It is c
 
 ## Uploading logs
 
-**By hand:** `cmd=upload-logs`, the Settings upload button, or the native log viewer, which also works when Flutter cannot start. It needs logging on, a server address and a signed-in device. The result shows a log ID. Admins use this ID to find the log.
+**By hand:** `cmd=upload-logs`, the Settings upload button, or the log viewer opened from Settings. It needs logging on, a server address and a signed-in device. The result shows a log ID. Admins use this ID to find the log.
 
 A report holds a performance snapshot, log file health, the last 1 MB of the trace, SDK logs at `Info`, and the USB device list.
 

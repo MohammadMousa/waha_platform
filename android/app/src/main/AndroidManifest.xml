@@ -39,19 +39,14 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
-        <!-- Diagnostic-only, temporary: plain Activity, no Flutter/Geidea/USB
-             code, own launcher icon — reachable even if MainActivity never
-             successfully starts. See CrashLogActivity's doc comment. Remove
-             once the startup crash is root-caused and fixed. -->
+        <!-- Log viewer: plain Activity, no Flutter/Geidea/USB code. No
+             home-screen icon: opened only from Settings (Diagnostics, "Open
+             log viewer"). Logs are uploaded automatically either way. -->
         <activity
             android:name=".CrashLogActivity"
-            android:exported="true"
+            android:exported="false"
             android:label="Logger"
             android:taskAffinity="">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN"/>
-                <category android:name="android.intent.category.LAUNCHER"/>
-            </intent-filter>
         </activity>
 
         <!-- Don't delete the meta-data below.
