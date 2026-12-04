@@ -1087,7 +1087,7 @@ class MainActivity : FlutterActivity() {
     private val PORT_OPEN_WAIT_MS = 15_000L
 
     // How long a payment still waits for a result after the terminal said it
-    // finished without one (51/39). Results always came before those codes.
+    // finished without one (51). Results always came before it.
     private val TERMINAL_END_GRACE_MS = 3_000L
     private val TERMINAL_END_MESSAGE = "Payment cancelled on the terminal"
 
@@ -1140,7 +1140,7 @@ class MainActivity : FlutterActivity() {
         // PAYMENT LATE APPROVAL breadcrumb below.
         val answered = AtomicBoolean(false)
         val ackSent = AtomicBoolean(false)
-        // The terminal said it finished (51/39) with no result: see
+        // The terminal said it finished (51) with no result: see
         // PaymentCallbackClassifier.endsTheCommand. With the organization
         // property terminal_abort_detection_enabled the wait ends after
         // TERMINAL_END_GRACE_MS instead of the full timeout; without it this is
@@ -1160,7 +1160,12 @@ class MainActivity : FlutterActivity() {
                         "detailsLen=${response.getOrNull(2)?.length} buffer='${LogSanitizer.field(response.getOrNull(3), if (detailed()) 300 else 30)}'"
                 )
                 if (result.outcome == PaymentCallbackClassifier.Outcome.PROGRESS) {
-                    logTrace("startPayment: progress only (ack / step codes) — still waiting for the final result")
+                    // The SDK CALLBACK line above already says PROGRESS. Only an empty
+                    // callback after the result gets a line of its own: the SDK sends it
+                    // when the USB connection ends, minutes later; it is not a payment event.
+                    if (answered.get() && response.getOrNull(3).isNullOrBlank()) {
+                        logTrace("startPayment: callback after the result (empty: the USB connection ended) — ignored")
+                    }
                     val step = PaymentCallbackClassifier.stepCode(response.getOrNull(3))
                     if (response.getOrNull(0) == "1" && PaymentCallbackClassifier.endsTheCommand(step) &&
                         !answered.get() && terminalEndSeen.compareAndSet(false, true)

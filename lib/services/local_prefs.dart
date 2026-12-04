@@ -465,8 +465,8 @@ class LocalPrefs {
       _p.setBool(_kPricesExcludeVat, value);
 
   // Organization property `terminal_abort_detection_enabled` (missing = false):
-  // when the terminal reports it finished a payment without a result (codes
-  // 51/39), end the wait after 3 s instead of the full terminal timeout. Only
+  // when the terminal reports it finished a payment without a result (code
+  // 51, connection closed), end the wait after 3 s instead of the full terminal timeout. Only
   // values the server actually returned are kept.
   static const _kTerminalAbortDetection = 'waha.terminal_abort_detection';
   static bool get terminalAbortDetection => _prefs?.getBool(_kTerminalAbortDetection) ?? false;

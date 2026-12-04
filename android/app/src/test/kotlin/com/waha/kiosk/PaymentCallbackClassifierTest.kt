@@ -26,10 +26,9 @@ class PaymentCallbackClassifierTest {
         assertEquals(null, PaymentCallbackClassifier.stepCode("01 02 03 04 05 06 07 08 09 10 11 12"))
     }
 
-    @Test fun only51And39EndTheCommand() {
+    @Test fun only51EndsTheCommand() {
         assertTrue(PaymentCallbackClassifier.endsTheCommand("51"))
-        assertTrue(PaymentCallbackClassifier.endsTheCommand("39"))
-        listOf("47", "06", "41", "58", "74", null).forEach {
+        listOf("39", "47", "06", "41", "58", "74", null).forEach {
             assertEquals(false, PaymentCallbackClassifier.endsTheCommand(it))
         }
     }

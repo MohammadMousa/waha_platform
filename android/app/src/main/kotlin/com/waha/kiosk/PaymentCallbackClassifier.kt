@@ -65,13 +65,14 @@ object PaymentCallbackClassifier {
     }
 
     /**
-     * `51` (connection closed) or `39` (idle screen): the terminal has finished
-     * with the command. Geidea's own sample ends the transaction on `51`; a
-     * result, when there is one, always comes BEFORE them (305 of 305 in the
-     * kiosk logs, 26 Nov - 3 Dec). Seen without a result after `47` (cancelled
-     * or timed out on the terminal) and once after an undocumented `74`.
+     * `51` (connection closed): the terminal has finished with the command, the
+     * same signal Geidea's own sample ends the transaction on. A result, when
+     * there is one, always comes BEFORE it (305 of 305 in the kiosk logs,
+     * 26 Nov - 3 Dec); without a result it followed `47` (cancelled or timed
+     * out on the terminal) 14 of 14 times. `39` alone is NOT used: once after
+     * an undocumented `74` the terminal was still busy more than a minute later.
      */
-    fun endsTheCommand(code: String?): Boolean = code == "51" || code == "39"
+    fun endsTheCommand(code: String?): Boolean = code == "51"
 
     // Geidea's error list (Geidea_Android_SDK_v1.3.0.pdf §8) in plain words,
     // checked against the decompiled SDK for 3, 8, 10, 14 and 16. 16 is worded
