@@ -476,6 +476,66 @@ abstract class AppLocalizations {
   /// **'Remove coupon'**
   String get cartCouponRemove;
 
+  /// No description provided for @customModeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom Mode'**
+  String get customModeTitle;
+
+  /// No description provided for @customModeOffSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Off: following the server ({server})'**
+  String customModeOffSubtitle(String server);
+
+  /// No description provided for @customModeOnSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'On: {mode} on this device (server: {server})'**
+  String customModeOnSubtitle(String mode, String server);
+
+  /// No description provided for @customModeLevel.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline mode on this device'**
+  String get customModeLevel;
+
+  /// No description provided for @customModeConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart the app?'**
+  String get customModeConfirmTitle;
+
+  /// No description provided for @customModeConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The offline mode becomes {mode}. The app restarts now to apply it, and any open cart is discarded.'**
+  String customModeConfirmBody(String mode);
+
+  /// No description provided for @customModeRestart.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart'**
+  String get customModeRestart;
+
+  /// No description provided for @offlineLevelOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get offlineLevelOff;
+
+  /// No description provided for @offlineLevelCaching.
+  ///
+  /// In en, this message translates to:
+  /// **'Cache'**
+  String get offlineLevelCaching;
+
+  /// No description provided for @offlineLevelFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Full'**
+  String get offlineLevelFull;
+
   /// No description provided for @offlineDataTitle.
   ///
   /// In en, this message translates to:

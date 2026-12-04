@@ -241,6 +241,42 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cartCouponRemove => 'Remove coupon';
 
   @override
+  String get customModeTitle => 'Custom Mode';
+
+  @override
+  String customModeOffSubtitle(String server) {
+    return 'Off: following the server ($server)';
+  }
+
+  @override
+  String customModeOnSubtitle(String mode, String server) {
+    return 'On: $mode on this device (server: $server)';
+  }
+
+  @override
+  String get customModeLevel => 'Offline mode on this device';
+
+  @override
+  String get customModeConfirmTitle => 'Restart the app?';
+
+  @override
+  String customModeConfirmBody(String mode) {
+    return 'The offline mode becomes $mode. The app restarts now to apply it, and any open cart is discarded.';
+  }
+
+  @override
+  String get customModeRestart => 'Restart';
+
+  @override
+  String get offlineLevelOff => 'Off';
+
+  @override
+  String get offlineLevelCaching => 'Cache';
+
+  @override
+  String get offlineLevelFull => 'Full';
+
+  @override
   String get offlineDataTitle => 'Offline data';
 
   @override

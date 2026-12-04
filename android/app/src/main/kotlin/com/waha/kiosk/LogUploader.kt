@@ -124,6 +124,24 @@ object LogUploader {
 
     private fun clockText(ms: Long): String = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(ms))
 
+    /**
+     * The offline mode in use, and whether Custom Mode set it on the device
+     * instead of the server. Keys are LocalPrefs' (Dart) with "flutter.".
+     */
+    internal fun offlineModeLine(context: Context): String {
+        val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+        val server = try {
+            prefs.getString("flutter.waha.config_cache", null)
+                ?.let { org.json.JSONObject(it).optString("offline_mode", "") }
+                ?.ifBlank { null } ?: "unknown"
+        } catch (_: Throwable) {
+            "unknown"
+        }
+        val custom = prefs.getString("flutter.waha.custom_offline_level", null)
+        return if (custom == null) "offline_mode=$server (server)"
+        else "offline_mode=$custom (CUSTOM MODE on this device; server: $server)"
+    }
+
     /** Everything worth reading, in one text file. */
     fun buildReport(context: Context, maxTraceBytes: Int = 1_000_000): String {
         val sb = StringBuilder()
@@ -135,7 +153,8 @@ object LogUploader {
         sb.append("=== WAHA LOG UPLOAD ===\n")
         sb.append("time=").append(SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", Locale.US).format(Date())).append('\n')
         sb.append("device=${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} android=${android.os.Build.VERSION.RELEASE} (api ${android.os.Build.VERSION.SDK_INT})\n")
-        sb.append("app=${context.packageName} version=$version server=${baseUrl(context)}\n\n")
+        sb.append("app=${context.packageName} version=$version server=${baseUrl(context)}\n")
+        sb.append(offlineModeLine(context)).append("\n\n")
         // Taken before the report is built; the upload waits for it (bounded, see PerfCapture).
         sb.append(PerfCapture.block(context, logLevel(context))).append('\n')
         // Lines are written by a background thread — let it catch up so the

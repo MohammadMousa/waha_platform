@@ -237,6 +237,42 @@ class AppLocalizationsAr extends AppLocalizations {
   String get cartCouponRemove => 'إزالة القسيمة';
 
   @override
+  String get customModeTitle => 'الوضع المخصص';
+
+  @override
+  String customModeOffSubtitle(String server) {
+    return 'متوقف: يتبع الخادم ($server)';
+  }
+
+  @override
+  String customModeOnSubtitle(String mode, String server) {
+    return 'مفعّل: $mode على هذا الجهاز (الخادم: $server)';
+  }
+
+  @override
+  String get customModeLevel => 'وضع عدم الاتصال على هذا الجهاز';
+
+  @override
+  String get customModeConfirmTitle => 'إعادة تشغيل التطبيق؟';
+
+  @override
+  String customModeConfirmBody(String mode) {
+    return 'يصبح وضع عدم الاتصال $mode. يُعاد تشغيل التطبيق الآن لتطبيقه، وتُلغى أي سلة مفتوحة.';
+  }
+
+  @override
+  String get customModeRestart => 'إعادة التشغيل';
+
+  @override
+  String get offlineLevelOff => 'متوقف';
+
+  @override
+  String get offlineLevelCaching => 'تخزين مؤقت';
+
+  @override
+  String get offlineLevelFull => 'كامل';
+
+  @override
   String get offlineDataTitle => 'البيانات دون اتصال';
 
   @override

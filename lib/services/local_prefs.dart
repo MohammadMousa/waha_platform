@@ -243,8 +243,26 @@ class LocalPrefs {
   static const _kOfflineMode = 'waha.offline_mode'; // legacy true/false
   static const _kOfflineLevel = 'waha.offline_level';
 
-  /// The last known `offline_mode` (off / caching / full).
-  static OfflineLevel get offlineLevel {
+  // Custom Mode: this device's own offline mode, set in Settings. Absent means
+  // the device follows the server. Read natively for the log header
+  // (LogUploader.kt), so the key must not change.
+  static const _kCustomOfflineLevel = 'waha.custom_offline_level';
+
+  /// The mode chosen in Custom Mode, or null when the device follows the server.
+  static OfflineLevel? get customOfflineLevel {
+    final v = _prefs?.getString(_kCustomOfflineLevel);
+    return v == null ? null : OfflineLevel.parse(v);
+  }
+
+  static Future<void> setCustomOfflineLevel(OfflineLevel? v) => v == null
+      ? _p.remove(_kCustomOfflineLevel)
+      : _p.setString(_kCustomOfflineLevel, v.name);
+
+  /// The mode in use: Custom Mode's when it is on, else the server's.
+  static OfflineLevel get offlineLevel => customOfflineLevel ?? serverOfflineLevel;
+
+  /// The last known `offline_mode` from the server (off / caching / full).
+  static OfflineLevel get serverOfflineLevel {
     final saved = savedConfig;
     if (saved.isNotEmpty) return OfflineLevel.parse(saved['offline_mode']);
     // Safe before the preferences are loaded (tests, early start): off.

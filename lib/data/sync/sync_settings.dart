@@ -1,3 +1,4 @@
+import '../../services/local_prefs.dart';
 import '../catalog/offline_level.dart';
 
 /// Timings for the background pull. Defaults are the backend contract's
@@ -69,7 +70,8 @@ class SyncSettings {
       pushTimeout: Duration(seconds: n('sync_push_timeout_seconds', 60)),
       pushRetryMaxDelay:
           Duration(minutes: n('sync_push_retry_max_delay_minutes', 15)),
-      offlineLevel: OfflineLevel.parse(c['offline_mode']),
+      // Custom Mode (set on the device) wins over the server's value.
+      offlineLevel: LocalPrefs.customOfflineLevel ?? OfflineLevel.parse(c['offline_mode']),
       staggerSeconds: n('sync_stagger_seconds', 180).clamp(30, 3600),
       unpaidCleanup: (c['offline_unpaid_cleanup_enabled'] ?? 'false').toLowerCase() == 'true',
       cleanupDays: n('offline_unpaid_cleanup_days_offset', 15).clamp(1, 365),
