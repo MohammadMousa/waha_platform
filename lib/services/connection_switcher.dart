@@ -2,13 +2,14 @@ import 'dart:async';
 
 import '../config/app_config.dart';
 import '../config/connection_settings.dart';
+import '../data/server_data_reset.dart';
+import '../data/sync/sync_service.dart';
 import '../models/auth_session.dart';
 import '../state/auth_service.dart';
 import '../state/order_flow_controller.dart';
 import '../state/store_config_service.dart';
 import 'api_client.dart';
 import 'api_exceptions.dart';
-import 'local_prefs.dart';
 
 /// What the operator typed to sign in to the new server. Used once, never
 /// stored: the device username + PIN.
@@ -24,10 +25,16 @@ class SwitchResult {
   /// Which step failed, for the message: 'address' | 'server' | 'login'.
   final String? failedStep;
   final String message;
-  const SwitchResult.success(this.message)
+
+  /// True when the app now uses another server (its old data was deleted and
+  /// the app should restart); false for "already using this server".
+  final bool serverChanged;
+  const SwitchResult.success(this.message, {this.serverChanged = false})
       : ok = true,
         failedStep = null;
-  const SwitchResult.failure(this.failedStep, this.message) : ok = false;
+  const SwitchResult.failure(this.failedStep, this.message)
+      : ok = false,
+        serverChanged = false;
 }
 
 /// Moves the app to a different server without ever breaking the one that
@@ -46,6 +53,7 @@ class ConnectionSwitcher {
     required ApiClient activeApi,
     required OrderFlowController order,
     SwitchCredentials? credentials,
+    Future<void> Function()? clearServerData,
   }) async {
     // Where we are going.
     String targetUrl;
@@ -123,8 +131,10 @@ class ConnectionSwitcher {
 
     await authService.resetForServerChange();
     await storeConfigService.resetForServerChange();
-    await LocalPrefs.clearLandingCacheMeta();
     order.reset();
+    // Everything downloaded from (or waiting for) the old server: the operator
+    // confirmed this in Settings before the switch.
+    await (clearServerData ?? _clearServerData)();
 
     await _record(customEnabled, custom); // flips the active URL + notifies
     await authService.adoptSession(session);
@@ -138,9 +148,26 @@ class ConnectionSwitcher {
     // these; the switch only had the token).
     await authService.saveSessionDetails();
 
-    return SwitchResult.success(customEnabled
-        ? 'Connected to $targetUrl'
-        : 'Back on the app default ($targetUrl)');
+    return SwitchResult.success(
+        customEnabled
+            ? 'Connected to $targetUrl'
+            : 'Back on the app default ($targetUrl)',
+        serverChanged: true);
+  }
+
+  /// The server [apply] would move to, or null when the fields are not a
+  /// valid address. Settings asks before switching only when this differs
+  /// from the server in use.
+  static String? targetUrl(
+          {required bool customEnabled, required CustomConnection custom}) =>
+      customEnabled
+          ? (custom.validate() == null ? custom.url : null)
+          : AppConfig.defaultApiBaseUrl;
+
+  static Future<void> _clearServerData() async {
+    final sync = SyncService.instance;
+    await sync.stopAndWait();
+    await ServerDataReset.wipe(sync.db);
   }
 
   static Future<void> _record(bool enabled, CustomConnection custom) =>

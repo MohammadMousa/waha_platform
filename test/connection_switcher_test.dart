@@ -42,6 +42,9 @@ Future<HttpServer> fakeServer({required String pin}) async {
 void main() {
   late OrderFlowController order;
   late ApiClient api;
+  // Counts the server-data wipes (the real one needs the app's database).
+  var wipes = 0;
+  Future<void> wipe() async => wipes++;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({
@@ -55,6 +58,7 @@ void main() {
     authService.deviceId = 1;
     api = ApiClient();
     order = OrderFlowController(api);
+    wipes = 0;
   });
 
   test('unreachable server: nothing changes', () async {
@@ -65,9 +69,11 @@ void main() {
       activeApi: api,
       order: order,
       credentials: const SwitchCredentials('dev', '123456'),
+      clearServerData: wipe,
     );
     expect(r.ok, isFalse);
     expect(r.failedStep, 'server');
+    expect(wipes, 0);
     expect(AppConfig.apiBaseUrl, before);
     expect(authService.token, 'OLD-TOKEN');
     expect(AppConfig.connection.customEnabled, isFalse);
@@ -83,9 +89,11 @@ void main() {
       activeApi: api,
       order: order,
       credentials: const SwitchCredentials('dev', '999999'),
+      clearServerData: wipe,
     );
     expect(r.ok, isFalse);
     expect(r.failedStep, 'login');
+    expect(wipes, 0);
     expect(AppConfig.apiBaseUrl, before);
     expect(authService.token, 'OLD-TOKEN');
     // Old leftover PIN cache untouched on failure — read via the raw prefs
@@ -107,10 +115,13 @@ void main() {
       activeApi: api,
       order: order,
       credentials: const SwitchCredentials('dev', '123456'),
+      clearServerData: wipe,
     );
     expect(r.ok, isTrue, reason: r.message);
     expect(AppConfig.apiBaseUrl, custom.url);
     expect(AppConfig.apiBaseUrlLabel, endsWith('(custom)'));
+    expect(r.serverChanged, isTrue);
+    expect(wipes, 1);
     expect(authService.token, 'NEW-TOKEN');
     expect(LocalPrefs.authToken, 'NEW-TOKEN');
     final prefs = await SharedPreferences.getInstance();
@@ -134,6 +145,7 @@ void main() {
       activeApi: api,
       order: order,
       credentials: const SwitchCredentials('dev', '123456'),
+      clearServerData: wipe,
     );
     expect(r.ok, isTrue, reason: r.message);
     // A restart with the server unreachable: memory is gone, only what was
@@ -144,5 +156,18 @@ void main() {
     expect(await authService.restoreSavedSession(), isTrue);
     expect(authService.token, 'NEW-TOKEN');
     expect(authService.deviceId, 7);
+  });
+
+  test('same server: no wipe, no restart', () async {
+    final r = await ConnectionSwitcher.apply(
+      customEnabled: false,
+      custom: CustomConnection.empty,
+      activeApi: api,
+      order: order,
+      clearServerData: wipe,
+    );
+    expect(r.ok, isTrue);
+    expect(r.serverChanged, isFalse);
+    expect(wipes, 0);
   });
 }

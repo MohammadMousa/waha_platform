@@ -757,4 +757,25 @@ class AppLocalizationsAr extends AppLocalizations {
   String qrPayExpiresIn(String minutes, String seconds) {
     return 'تنتهي خلال $minutes:$seconds';
   }
+
+  @override
+  String get serverSwitchTitle => 'تبديل الخادم؟';
+
+  @override
+  String get serverSwitchLoseTitle => 'ستُفقد مبيعات غير مُرسلة';
+
+  @override
+  String serverSwitchLoseSales(int count) {
+    return 'مبيعات لم تُرسل إلى الخادم الحالي: $count. التبديل يحذفها نهائيًا ولا يمكن استرجاعها.';
+  }
+
+  @override
+  String get serverSwitchBody =>
+      'التبديل يحذف كل البيانات المحمّلة من الخادم الحالي: المنتجات والفئات والصور وطرق الدفع وصفحة البداية وإعدادات الخادم، وأي سلة قيد التنفيذ. تُحمَّل البيانات من جديد من الخادم الجديد، ويُعاد تشغيل التطبيق بعد التبديل.';
+
+  @override
+  String get serverSwitchConfirm => 'تبديل';
+
+  @override
+  String get serverSwitchDeleteAndSwitch => 'حذف وتبديل';
 }

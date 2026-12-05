@@ -64,6 +64,30 @@ class LocalPrefs {
     }
   }
 
+  /// Forgets every value that came from, or was waiting for, the current
+  /// server: its config and organization properties, the pull's progress, the
+  /// landing page, the store binding, card approvals not yet reported and an
+  /// unfinished terminal payment. Used when the app moves to another server.
+  /// The device's own choices (connection, language, timers, simulator and
+  /// dev tools, Custom Mode, local switches) are kept.
+  static Future<void> clearServerData() async {
+    const keys = [
+      _kStoreId, _kDefaultStoreId, _kSessionSnapshot,
+      _kConfigCache, _kOfflineMode, _kOfflineLevel,
+      _kSyncTableConfig, _kSyncCheckedAt, _kScanDisabledProducts,
+      _kRemoteLoggingEnabled, _kRemoteLogLevel,
+      _kAutoRestartEnabled, _kAutoRestartPeriod, _kAutoRestartWait,
+      _kRemoteTerminalTimeout, _kHeartbeatMinutes, _kPricesExcludeVat,
+      _kTerminalAbortDetection, _kPullAttemptAt, _kPushAttemptAt,
+      _kRemovalsLast, _kRemovalsTotal, _kRemovalsAt, _kRemovalsProblem,
+      _kLateApprovals, _kPendingTerminalAttempt,
+    ];
+    for (final k in keys) {
+      await _p.remove(k);
+    }
+    await clearLandingCacheMeta();
+  }
+
   static int? get defaultStoreId => _p.getInt(_kDefaultStoreId);
   static Future<void> setDefaultStoreId(int value) =>
       _p.setInt(_kDefaultStoreId, value);

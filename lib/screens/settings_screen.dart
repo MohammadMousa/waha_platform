@@ -1,11 +1,14 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_config.dart';
 import '../config/connection_settings.dart';
+import '../data/server_data_reset.dart';
+import '../data/sync/sync_service.dart';
 import '../services/connection_switcher.dart';
 import '../services/app_info.dart';
 import '../services/geidea_terminal_bridge.dart';
@@ -1278,23 +1281,20 @@ class _ServerConnectionPanelState extends State<ServerConnectionPanel> {
     final order = context.read<OrderFlowController>();
     final nav = Navigator.of(context);
 
-    // A cart/order belongs to the server it was made on.
-    if (order.cart.isNotEmpty || order.orderId != null) {
+    // A real server change deletes everything the old server sent (and any
+    // sale it never received): always ask first, louder when sales would be
+    // lost.
+    final target = ConnectionSwitcher.targetUrl(
+        customEnabled: _customOn,
+        custom: _customOn ? _draft : AppConfig.connection.custom);
+    if (target != null && target != AppConfig.apiBaseUrl) {
+      final unsent = kIsWeb
+          ? 0
+          : await ServerDataReset.unsentSales(SyncService.instance.db);
+      if (!mounted) return;
       final go = await showDialog<bool>(
         context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Discard current cart?'),
-          content: const Text(
-              'A cart or order is in progress. Switching server discards it.'),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Cancel')),
-            FilledButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Switch')),
-          ],
-        ),
+        builder: (ctx) => _ServerSwitchDialog(unsentSales: unsent),
       );
       if (go != true || !mounted) return;
     }
@@ -1324,6 +1324,14 @@ class _ServerConnectionPanelState extends State<ServerConnectionPanel> {
       }
     });
     if (result.ok) {
+      // A fresh start on the new server: nothing of the old one stays in
+      // memory either. The native restart exists on Android only.
+      if (result.serverChanged &&
+          !kIsWeb &&
+          defaultTargetPlatform == TargetPlatform.android) {
+        await AutoRestartService.instance.restartNow('server change');
+        return;
+      }
       nav.pushNamedAndRemoveUntil(Routes.landing, (_) => false);
     }
   }
@@ -1708,6 +1716,58 @@ class ScreenFactorPanel extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// Asks before a server change. Normal tone when only downloaded data goes;
+/// a strong, red warning when sales the current server never received would
+/// be deleted for good.
+class _ServerSwitchDialog extends StatelessWidget {
+  final int unsentSales;
+  const _ServerSwitchDialog({required this.unsentSales});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final danger = Theme.of(context).colorScheme.error;
+    final lose = unsentSales > 0;
+    return AlertDialog(
+      icon: Icon(lose ? Icons.warning_amber_rounded : Icons.swap_horiz,
+          color: lose ? danger : null, size: 36),
+      title: Text(lose ? l10n.serverSwitchLoseTitle : l10n.serverSwitchTitle),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (lose) ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: danger.withValues(alpha: 0.08),
+                border: Border.all(color: danger),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(l10n.serverSwitchLoseSales(unsentSales),
+                  style: TextStyle(
+                      color: danger, fontWeight: FontWeight.bold, height: 1.4)),
+            ),
+            const SizedBox(height: 12),
+          ],
+          Text(l10n.serverSwitchBody),
+        ],
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l10n.commonCancel)),
+        FilledButton(
+          style: lose ? FilledButton.styleFrom(backgroundColor: danger) : null,
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(lose ? l10n.serverSwitchDeleteAndSwitch : l10n.serverSwitchConfirm),
+        ),
+      ],
     );
   }
 }

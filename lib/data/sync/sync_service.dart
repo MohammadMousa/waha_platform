@@ -97,6 +97,17 @@ class SyncService extends ChangeNotifier {
     unawaited(OfflineMode.refreshReady());
     OfflineMode.orders = LocalOrderService(db);
     OfflineMode.username = () => authService.username;
+    // Until the server answers, the last saved config is used (the built-in
+    // defaults only when none was ever saved), so the push timer starts with
+    // the known sync_push_interval_minutes, also when the app opens offline.
+    if (!_settingsLoaded) {
+      final saved = LocalPrefs.savedConfig;
+      if (saved.isNotEmpty) {
+        _settings = SyncSettings.fromConfig(saved);
+        _lastLevel = _settings.offlineLevel;
+        _settingsLoaded = true;
+      }
+    }
     OrderPushService.instance.start(
       db,
       settings: () => _settings,
@@ -173,6 +184,17 @@ class SyncService extends ChangeNotifier {
     if (a != null && !a.isCompleted) a.complete();
   }
 
+  /// Stops like [stop] and waits (at most [limit]) until a pull that was
+  /// running has ended, so it cannot write rows after the local data is
+  /// deleted for a server change. The app restarts after that change.
+  Future<void> stopAndWait({Duration limit = const Duration(seconds: 15)}) async {
+    stop();
+    final end = DateTime.now().add(limit);
+    while (_running && DateTime.now().isBefore(end)) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+  }
+
   /// Loads /api/config, keeps the timings, and remembers `offline_mode` and
   /// `scan_disabled_products` on the device so they apply after a restart
   /// even when the server cannot be reached.
@@ -192,6 +214,7 @@ class SyncService extends ChangeNotifier {
           if (saved.isNotEmpty) {
             _settings = SyncSettings.fromConfig(saved);
             _lastLevel = _settings.offlineLevel;
+            OrderPushService.instance.settingsChanged();
           }
           _settingsLoaded = true;
         }
@@ -199,6 +222,7 @@ class SyncService extends ChangeNotifier {
       }
       noteNetwork(true);
       _settings = SyncSettings.fromConfig(c);
+      OrderPushService.instance.settingsChanged();
       // The whole answer is already saved by getConfig; the mode, the VAT
       // label and scan_disabled_products are read back from that copy.
       _settingsLoaded = true;
@@ -219,6 +243,7 @@ class SyncService extends ChangeNotifier {
     final was = _settings.offlineLevel;
     _settings = SyncSettings.fromConfig(LocalPrefs.savedConfig);
     _lastLevel = _settings.offlineLevel;
+    OrderPushService.instance.settingsChanged();
     TraceLog.log('Sync: offline mode ${was.name} -> ${_lastLevel!.name} (Custom Mode)');
     if (was != OfflineLevel.full && _lastLevel == OfflineLevel.full) {
       if (_running) {

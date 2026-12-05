@@ -334,5 +334,16 @@
       "minutes": { "type": "String" },
       "seconds": { "type": "String" }
     }
-  }
+  },
+  "serverSwitchTitle": "Switch server?",
+  "serverSwitchLoseTitle": "Unsent sales will be lost",
+  "serverSwitchLoseSales": "Sales not sent to the current server: {count}. Switching deletes them permanently. They can't be recovered.",
+  "@serverSwitchLoseSales": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "serverSwitchBody": "Switching deletes all data downloaded from the current server: products, categories, images, payment methods, the landing page and the server settings, plus any cart in progress. Everything downloads again from the new server. The app restarts after the switch.",
+  "serverSwitchConfirm": "Switch",
+  "serverSwitchDeleteAndSwitch": "Delete and switch"
 }

@@ -763,4 +763,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String qrPayExpiresIn(String minutes, String seconds) {
     return 'Expires in $minutes:$seconds';
   }
+
+  @override
+  String get serverSwitchTitle => 'Switch server?';
+
+  @override
+  String get serverSwitchLoseTitle => 'Unsent sales will be lost';
+
+  @override
+  String serverSwitchLoseSales(int count) {
+    return 'Sales not sent to the current server: $count. Switching deletes them permanently. They can\'t be recovered.';
+  }
+
+  @override
+  String get serverSwitchBody =>
+      'Switching deletes all data downloaded from the current server: products, categories, images, payment methods, the landing page and the server settings, plus any cart in progress. Everything downloads again from the new server. The app restarts after the switch.';
+
+  @override
+  String get serverSwitchConfirm => 'Switch';
+
+  @override
+  String get serverSwitchDeleteAndSwitch => 'Delete and switch';
 }

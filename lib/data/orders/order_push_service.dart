@@ -202,12 +202,43 @@ class OrderPushService extends ChangeNotifier {
 
   void stop() => _timer?.cancel();
 
+  // When the waiting round began, and the interval it was armed with.
+  DateTime? _roundStart;
+  Duration? _roundInterval;
+
   void _schedule() {
+    _roundStart = _now();
+    _roundInterval = _settings().pushInterval;
+    _arm(_roundInterval!);
+  }
+
+  void _arm(Duration wait) {
     _timer?.cancel();
-    _timer = Timer(_settings().pushInterval, () async {
+    _timer = Timer(wait, () async {
       await pushPending();
       _schedule();
     });
+  }
+
+  /// New settings were taken up (`sync_push_interval_minutes` may differ):
+  /// the waiting round is re-armed to end one new interval after it began,
+  /// counting the time already passed; a round already due runs now.
+  /// Nothing happens while stopped or while a round is sending (the next
+  /// round is armed with the new interval when it ends).
+  void settingsChanged() {
+    final t = _timer;
+    final start = _roundStart;
+    final old = _roundInterval;
+    if (t == null || !t.isActive || start == null || old == null) return;
+    final interval = _settings().pushInterval;
+    if (interval == old) return;
+    var left = interval - _now().difference(start);
+    if (left < Duration.zero) left = Duration.zero;
+    if (left > interval) left = interval; // device clock set backwards
+    _roundInterval = interval;
+    _arm(left);
+    TraceLog.log('Push: interval ${old.inMinutes} -> ${interval.inMinutes} min, '
+        'next round in ${left.inSeconds}s');
   }
 
   /// Sends ONE unpaid local order to the server right now, before a payment

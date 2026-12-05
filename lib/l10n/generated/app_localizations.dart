@@ -1363,6 +1363,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Expires in {minutes}:{seconds}'**
   String qrPayExpiresIn(String minutes, String seconds);
+
+  /// No description provided for @serverSwitchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch server?'**
+  String get serverSwitchTitle;
+
+  /// No description provided for @serverSwitchLoseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsent sales will be lost'**
+  String get serverSwitchLoseTitle;
+
+  /// No description provided for @serverSwitchLoseSales.
+  ///
+  /// In en, this message translates to:
+  /// **'Sales not sent to the current server: {count}. Switching deletes them permanently. They can\'t be recovered.'**
+  String serverSwitchLoseSales(int count);
+
+  /// No description provided for @serverSwitchBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Switching deletes all data downloaded from the current server: products, categories, images, payment methods, the landing page and the server settings, plus any cart in progress. Everything downloads again from the new server. The app restarts after the switch.'**
+  String get serverSwitchBody;
+
+  /// No description provided for @serverSwitchConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch'**
+  String get serverSwitchConfirm;
+
+  /// No description provided for @serverSwitchDeleteAndSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete and switch'**
+  String get serverSwitchDeleteAndSwitch;
 }
 
 class _AppLocalizationsDelegate
