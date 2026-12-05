@@ -704,7 +704,7 @@ class ApiClient {
       final declined = simulateOutcome != null && simulateOutcome.toUpperCase() != 'SUCCESS';
       if (!declined) {
         await orders.markPaid(orderId, const PaidPayment(provider: 'simulated'));
-        unawaited(OrderPushService.instance.pushPending());
+        unawaited(OrderPushService.instance.pushOrder(orderId));
       }
       final order = (await orders.toWahaOrder(orderId))!;
       return PayResult(
@@ -822,7 +822,7 @@ class ApiClient {
         paymentId: sessionId,
       );
       OfflineMode.sessionOrder.remove(sessionId);
-      unawaited(OrderPushService.instance.pushPending());
+      unawaited(OrderPushService.instance.pushOrder(localOrderId));
       return;
     }
     try {
@@ -880,7 +880,7 @@ class ApiClient {
       return false; // could not even save it: report the failure as before
     }
     OfflineMode.serverSessions.remove(sessionId);
-    unawaited(OrderPushService.instance.pushPending());
+    unawaited(OrderPushService.instance.pushOrder(session.orderId));
     return true;
   }
 
@@ -920,7 +920,7 @@ class ApiClient {
           lateApproval: true,
         ),
       );
-      unawaited(OrderPushService.instance.pushPending());
+      unawaited(OrderPushService.instance.pushOrder(orderId));
       return 'PAID';
     }
     final resp = await _send(

@@ -52,7 +52,7 @@ The invoice link of a local order ends in `?offline=1`, so the server can show a
 
 | State | Meaning |
 |---|---|
-| `LOCAL` | Not paid. Stays on the device |
+| `LOCAL` | Not paid. The timer sends it when `push_paid_orders_only` is off |
 | `PENDING` | Paid, waiting to be sent |
 | `PAY_PENDING` | The server has the order. Only the payment is waiting |
 | `SYNCED` | The server has everything |
@@ -60,7 +60,10 @@ The invoice link of a local order ends in `?offline=1`, so the server can show a
 
 ### Sending
 
-- A paid order is sent right away, and a timer tries again every 3 minutes. Customer activity does not pause sending.
+- When an order is paid, only that order is sent, at once: the whole order if the server does not have it, only its payment if it does. Nothing else waiting goes with it.
+- If that send fails, the order stays in the queue and the timer retries it. The timer runs every `sync_push_interval_minutes` and sends every paid order that is due.
+- Unpaid orders are sent by the timer only, after the paid ones, and only when `push_paid_orders_only` is off. A payment never sends them.
+- Customer activity does not pause sending.
 - On a network error, 408, 429 or 5xx, the pass stops and the order is retried later. The delay doubles each time, up to 15 minutes, with some random spread. A longer `Retry-After` from the server wins.
 - Another 4xx moves the order to `DEAD`, unless the answer says it can be retried. Settings has a retry button for these.
 - A 401 or 403 stops sending and keeps every order. Settings shows a warning.
@@ -118,6 +121,7 @@ With the combined pull, the server can switch a table off or give it a freshness
 | `sync_idle_seconds` | 10 |
 | `sync_combined_pull` | on |
 | `sync_push_interval_minutes` | 3 |
+| `push_paid_orders_only` | on. Off also sends unpaid orders on the timer |
 | `sync_push_timeout_seconds` | 60 |
 | `sync_push_retry_max_delay_minutes` | 15 |
 | `offline_unpaid_cleanup_enabled` | off |

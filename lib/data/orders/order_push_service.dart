@@ -112,10 +112,11 @@ enum UnpaidSendResult {
   refused,
 }
 
-/// Sends paid local orders to the server, and unpaid ones too when
-/// push_paid_orders_only is false. Runs on its own timer and is never
-/// paused by customer activity. A rejected order goes to the dead-letter list
-/// (kept in the database) and the others keep going.
+/// Sends local orders to the server. A payment sends only its own order, at
+/// once ([pushOrder]). The timer pass ([pushPending]) sends every paid order
+/// still waiting, and unpaid ones too when push_paid_orders_only is false.
+/// Never paused by customer activity. A rejected order goes to the
+/// dead-letter list (kept in the database) and the others keep going.
 class OrderPushService extends ChangeNotifier {
   OrderPushService._({http.Client? client}) : _client = client;
   static final OrderPushService instance = OrderPushService._();
@@ -149,6 +150,23 @@ class OrderPushService extends ChangeNotifier {
   String? _baseUrlOverride;
   Timer? _timer;
   bool _running = false;
+  // Completed when the send that is running ends; see [_waitIdle].
+  Completer<void>? _idle;
+
+  /// Waits until no send is running. The caller must set [_running] right
+  /// after, with no await in between, so two sends never overlap.
+  Future<void> _waitIdle() async {
+    while (_running) {
+      await (_idle ??= Completer<void>()).future;
+    }
+  }
+
+  void _endRun() {
+    _running = false;
+    final c = _idle;
+    _idle = null;
+    c?.complete();
+  }
 
   /// True after a 401/403: sending is stopped until the next successful
   /// authenticated try. Shown as a warning in Settings.
@@ -235,8 +253,78 @@ class OrderPushService extends ChangeNotifier {
     }
   }
 
-  /// One pass over every paid order that is waiting and due. Safe to call at
-  /// any time, for example right after an order was paid.
+  /// Sends ONE order right after it was paid: the whole order when the server
+  /// does not have it yet (PENDING), only its payment when it does
+  /// (PAY_PENDING). Any other state sends nothing. Nothing else in the queue
+  /// goes: other paid orders and unpaid ones wait for the timer.
+  ///
+  /// A failure leaves the order in the queue with a retry time, so the timer
+  /// takes it from there. A refusal dead-letters it, as in the timer pass.
+  /// If a send is running, this waits for it first: that pass may have read
+  /// its list before this order was paid.
+  Future<RunResult> pushOrder(String orderId) async {
+    final db = _db;
+    if (db == null) return const RunResult(RunKind.busy);
+    if (_token() == null) return lastResult = const RunResult(RunKind.noSession);
+    await _waitIdle();
+    _running = true;
+    notifyListeners();
+    var attempted = false;
+    try {
+      final token = _token();
+      if (token == null) return lastResult = const RunResult(RunKind.noSession);
+      final o = await (db.select(db.localOrders)
+            ..where((t) => t.orderId.equals(orderId)))
+          .getSingleOrNull();
+      final paymentOnly = o?.syncState == 'PAY_PENDING';
+      // Gone, already sent (by the pass we waited for), unpaid or dead.
+      if (o == null || (o.syncState != 'PENDING' && !paymentOnly)) {
+        return const RunResult(RunKind.done);
+      }
+      attempted = true;
+      final svc = LocalOrderService(db);
+      final outcome = paymentOnly
+          ? await _sendPayments(token, orderId, await svc.buildPaymentPushBody(orderId))
+          : await _send(token, await svc.buildPushBody(orderId));
+      final what = paymentOnly ? 'payment of ${o.orderReference}' : o.orderReference;
+      switch (outcome) {
+        case PushAccepted():
+          authBlocked = false;
+          await _markSynced(db, orderId, outcome.displayId);
+          TraceLog.log('Push: $what ${outcome.result} (on payment)');
+          return lastResult = const RunResult(RunKind.done, count: 1);
+        case PushRejected():
+          await _markDead(db, orderId, outcome.code, outcome.message);
+          TraceLog.log('Push: $what rejected ${outcome.code} (on payment)');
+          return lastResult = const RunResult(RunKind.done, rejected: 1);
+        case PushRetry():
+          await _markRetry(db, o, outcome.message, outcome.retryAfter);
+          TraceLog.log('Push: $what will retry on the timer: ${outcome.message}');
+          return lastResult =
+              RunResult(RunKind.failed, detail: _short(outcome.message));
+        case PushAuthStop():
+          authBlocked = true;
+          TraceLog.log('Push: ${outcome.status}, stopping; orders kept');
+          return lastResult = const RunResult(RunKind.authStopped);
+      }
+    } finally {
+      _endRun();
+      if (attempted) {
+        lastResultAt = DateTime.now();
+        unawaited(LocalPrefs.setPushAttemptAt(lastResultAt!));
+      }
+      notifyListeners();
+      if (attempted) {
+        final cb = _onAttempt;
+        if (cb != null) unawaited(cb());
+      }
+    }
+  }
+
+  /// The timer pass: every paid order that is waiting and due, then the
+  /// payments the server is waiting for, then (push_paid_orders_only false)
+  /// the unpaid orders. Not for a payment: that sends only its own order,
+  /// see [pushOrder].
   Future<RunResult> pushPending() async {
     final db = _db;
     if (db == null || _running) return const RunResult(RunKind.busy);
@@ -247,7 +335,8 @@ class OrderPushService extends ChangeNotifier {
     var attempted = false;
     var sent = 0;
     var rejected = 0;
-    var payNow = false;
+    // Orders paid while they were being sent unpaid: their payment goes next.
+    final paidMeanwhile = <String>[];
     try {
       final nowIso = _now().toIso8601String();
       // A retry time further away than the longest back-off (plus its jitter)
@@ -357,7 +446,7 @@ class OrderPushService extends ChangeNotifier {
             case PushAccepted():
               authBlocked = false;
               if (await _markUnpaidSent(db, o.orderId, outcome.displayId)) {
-                payNow = true;
+                paidMeanwhile.add(o.orderId);
                 TraceLog.log('Push: unpaid ${o.orderReference} ${outcome.result}; '
                     'it was paid meanwhile, its payment is sent next');
               } else {
@@ -388,7 +477,7 @@ class OrderPushService extends ChangeNotifier {
       return lastResult =
           RunResult(RunKind.done, count: sent, rejected: rejected);
     } finally {
-      _running = false;
+      _endRun();
       lastResultAt = DateTime.now();
       if (attempted) unawaited(LocalPrefs.setPushAttemptAt(lastResultAt!));
       notifyListeners();
@@ -397,8 +486,10 @@ class OrderPushService extends ChangeNotifier {
         if (cb != null) unawaited(cb());
       }
       // An order paid while it was being sent unpaid: send its payment now,
-      // not at the next timer.
-      if (payNow) unawaited(pushPending());
+      // not at the next timer. Only that order, like any payment.
+      for (final id in paidMeanwhile) {
+        unawaited(pushOrder(id));
+      }
     }
   }
 
