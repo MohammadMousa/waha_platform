@@ -44,7 +44,7 @@
   "cartSubtotal": "Subtotal",
   "cartTax": "Tax",
   "cartDiscount": "Discount",
-  "cartBeforeDiscount": "Before Discount",
+  "cartOfferApplied": "Offer applied",
   "cartZeroDueHint": "Add more items to benefit from the offer",
   "cartTotal": "Total",
   "checkoutButton": "Buy & Pay",
@@ -335,5 +335,10 @@
       "minutes": { "type": "String" },
       "seconds": { "type": "String" }
     }
-  }
+  },
+  "couponSheetTitle": "Add a coupon",
+  "couponCodeHint": "Coupon code",
+  "couponApply": "Apply",
+  "couponButtonTooltip": "Coupon",
+  "clearCartTooltip": "Cancel the order"
 }

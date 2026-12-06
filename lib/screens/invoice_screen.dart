@@ -565,7 +565,7 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
             const SizedBox(height: 8),
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Cancel'),
+              child: Text(l10n.commonCancel),
             ),
           ],
         ),
@@ -824,7 +824,7 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
               child: Text(l10n.payCheckNow),
             ),
             const SizedBox(height: 8),
-            TextButton(onPressed: _cancelWaiting, child: const Text('Cancel')),
+            TextButton(onPressed: _cancelWaiting, child: Text(l10n.commonCancel)),
           ],
         ),
       ),

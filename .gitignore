@@ -71,3 +71,6 @@ devtools_options.yaml
 
 # Drift generated code (run: dart run build_runner build)
 lib/data/**/*.g.dart
+
+# Signing keys are linked in from the main checkout
+/android/keystore

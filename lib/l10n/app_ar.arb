@@ -44,7 +44,7 @@
   "cartSubtotal": "المجموع الفرعي",
   "cartTax": "الضريبة",
   "cartDiscount": "الخصم",
-  "cartBeforeDiscount": "قبل الخصم",
+  "cartOfferApplied": "عرض مطبّق",
   "cartZeroDueHint": "أضف المزيد من المنتجات للاستفادة من العرض",
   "cartTotal": "الإجمالي",
   "checkoutButton": "الشراء والدفع",
@@ -316,5 +316,10 @@
       "minutes": { "type": "String" },
       "seconds": { "type": "String" }
     }
-  }
+  },
+  "couponSheetTitle": "إضافة قسيمة",
+  "couponCodeHint": "رمز القسيمة",
+  "couponApply": "تطبيق",
+  "couponButtonTooltip": "قسيمة",
+  "clearCartTooltip": "إلغاء الطلب"
 }

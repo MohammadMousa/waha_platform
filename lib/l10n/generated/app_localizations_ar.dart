@@ -119,7 +119,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get cartDiscount => 'الخصم';
 
   @override
-  String get cartBeforeDiscount => 'قبل الخصم';
+  String get cartOfferApplied => 'عرض مطبّق';
 
   @override
   String get cartZeroDueHint => 'أضف المزيد من المنتجات للاستفادة من العرض';
@@ -760,4 +760,19 @@ class AppLocalizationsAr extends AppLocalizations {
   String qrPayExpiresIn(String minutes, String seconds) {
     return 'تنتهي خلال $minutes:$seconds';
   }
+
+  @override
+  String get couponSheetTitle => 'إضافة قسيمة';
+
+  @override
+  String get couponCodeHint => 'رمز القسيمة';
+
+  @override
+  String get couponApply => 'تطبيق';
+
+  @override
+  String get couponButtonTooltip => 'قسيمة';
+
+  @override
+  String get clearCartTooltip => 'إلغاء الطلب';
 }

@@ -272,11 +272,11 @@ abstract class AppLocalizations {
   /// **'Discount'**
   String get cartDiscount;
 
-  /// No description provided for @cartBeforeDiscount.
+  /// No description provided for @cartOfferApplied.
   ///
   /// In en, this message translates to:
-  /// **'Before Discount'**
-  String get cartBeforeDiscount;
+  /// **'Offer applied'**
+  String get cartOfferApplied;
 
   /// No description provided for @cartZeroDueHint.
   ///
@@ -1369,6 +1369,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Expires in {minutes}:{seconds}'**
   String qrPayExpiresIn(String minutes, String seconds);
+
+  /// No description provided for @couponSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a coupon'**
+  String get couponSheetTitle;
+
+  /// No description provided for @couponCodeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Coupon code'**
+  String get couponCodeHint;
+
+  /// No description provided for @couponApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get couponApply;
+
+  /// No description provided for @couponButtonTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Coupon'**
+  String get couponButtonTooltip;
+
+  /// No description provided for @clearCartTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel the order'**
+  String get clearCartTooltip;
 }
 
 class _AppLocalizationsDelegate
