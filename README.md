@@ -102,6 +102,12 @@ flutter test
 
 ## Screenshots
 
+Demo videos:
+
+| Waha Kiosk, the self-service device | The checkout journey |
+|---|---|
+| <a href="https://youtu.be/LLmFZjL1BbE"><img src="https://img.youtube.com/vi/LLmFZjL1BbE/maxresdefault.jpg" width="330" alt="Waha Kiosk demo video"></a> | <a href="https://youtu.be/vaO5ktIFhoA"><img src="https://img.youtube.com/vi/vaO5ktIFhoA/maxresdefault.jpg" width="330" alt="Kiosk checkout journey video"></a> |
+
 Kiosk screens (English; Arabic is the other supported language).
 
 | Promotion | Cart with offers | Coupon applied |
