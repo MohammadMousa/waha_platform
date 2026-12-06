@@ -44,7 +44,7 @@
   "cartSubtotal": "المجموع الفرعي",
   "cartTax": "الضريبة",
   "cartDiscount": "الخصم",
-  "cartBeforeDiscount": "قبل الخصم",
+  "cartOfferApplied": "عرض مطبّق",
   "cartZeroDueHint": "أضف المزيد من المنتجات للاستفادة من العرض",
   "cartTotal": "الإجمالي",
   "checkoutButton": "الشراء والدفع",
@@ -321,5 +321,10 @@
   "serverSwitchLoseSales": "مبيعات لم تُرسل إلى الخادم الحالي: {count}. التبديل يحذفها نهائيًا ولا يمكن استرجاعها.",
   "serverSwitchBody": "التبديل يحذف كل البيانات المحمّلة من الخادم الحالي: المنتجات والفئات والصور وطرق الدفع وصفحة البداية وإعدادات الخادم، وأي سلة قيد التنفيذ. تُحمَّل البيانات من جديد من الخادم الجديد، ويُعاد تشغيل التطبيق بعد التبديل.",
   "serverSwitchConfirm": "تبديل",
-  "serverSwitchDeleteAndSwitch": "حذف وتبديل"
+  "serverSwitchDeleteAndSwitch": "حذف وتبديل",
+  "couponSheetTitle": "إضافة قسيمة",
+  "couponCodeHint": "رمز القسيمة",
+  "couponApply": "تطبيق",
+  "couponButtonTooltip": "قسيمة",
+  "clearCartTooltip": "إلغاء الطلب"
 }

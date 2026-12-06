@@ -42,6 +42,8 @@ Update the matching document when you change behaviour. Keep each topic in one p
 
 **Customer flow.** Landing page, then scan or browse, cart, checkout, invoice and payment, and the paid screen with the invoice QR.
 
+**Cart controls.** The server property `allow_coupons_insertion` chooses the cart layout: off keeps the Cancel and Checkout bars; on adds a round coupon button, a round clear button and a wide checkout button.
+
 **Payment.** Card on a Geidea terminal over USB, or QR payment on the customer's phone.
 
 **Offline.** The server decides the level: online only, caching, or full offline selling with a local database and sync.
@@ -100,8 +102,13 @@ flutter test
 
 ## Screenshots
 
-Kiosk screens (Arabic, RTL), with a 50% offer applied.
+Kiosk screens (English; Arabic is the other supported language).
 
-| Cart with offer | Invoice and payment method | Paid, invoice QR | Idle prompt |
-|---|---|---|---|
-| <img src="docs/screenshots/kiosk/cart-with-offer.png" width="220"> | <img src="docs/screenshots/kiosk/invoice-with-offer.png" width="220"> | <img src="docs/screenshots/kiosk/paid-invoice-qr.png" width="220"> | <img src="docs/screenshots/kiosk/idle-timer.jpg" width="220"> |
+| Promotion | Cart with offers | Coupon applied |
+|---|---|---|
+| <img src="docs/screenshots/kiosk/promotion.jpg" width="230"> | <img src="docs/screenshots/kiosk/cart-offers.jpg" width="230"> | <img src="docs/screenshots/kiosk/cart-coupon.jpg" width="230"> |
+
+| Payment method | Card terminal | Paid, invoice QR |
+|---|---|---|
+| <img src="docs/screenshots/kiosk/payment-methods.jpg" width="230"> | <img src="docs/screenshots/kiosk/card-terminal.jpg" width="230"> | <img src="docs/screenshots/kiosk/paid-qr.jpg" width="230"> |
+

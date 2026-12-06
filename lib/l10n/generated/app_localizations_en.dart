@@ -120,7 +120,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cartDiscount => 'Discount';
 
   @override
-  String get cartBeforeDiscount => 'Before Discount';
+  String get cartOfferApplied => 'Offer applied';
 
   @override
   String get cartZeroDueHint => 'Add more items to benefit from the offer';
@@ -784,4 +784,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get serverSwitchDeleteAndSwitch => 'Delete and switch';
+
+  @override
+  String get couponSheetTitle => 'Add a coupon';
+
+  @override
+  String get couponCodeHint => 'Coupon code';
+
+  @override
+  String get couponApply => 'Apply';
+
+  @override
+  String get couponButtonTooltip => 'Coupon';
+
+  @override
+  String get clearCartTooltip => 'Cancel the order';
 }

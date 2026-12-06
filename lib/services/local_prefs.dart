@@ -488,6 +488,13 @@ class LocalPrefs {
   static Future<void> setPricesExcludeVat(bool value) =>
       _p.setBool(_kPricesExcludeVat, value);
 
+  // Server property `allow_coupons_insertion` (missing = false): off keeps the
+  // original cart (Cancel + Checkout bars, no coupon button); on shows the new
+  // one (round coupon and clear buttons beside a wide Checkout). Read from the
+  // saved /api/config answer, so it also holds when the server is unreachable.
+  static bool get allowCouponsInsertion =>
+      (savedConfig['allow_coupons_insertion'] ?? 'false').toLowerCase() == 'true';
+
   // Organization property `terminal_abort_detection_enabled` (missing = false):
   // when the terminal reports it finished a payment without a result (code
   // 51, connection closed), end the wait after 3 s instead of the full terminal timeout. Only

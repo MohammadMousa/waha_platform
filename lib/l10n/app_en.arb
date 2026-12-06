@@ -44,7 +44,7 @@
   "cartSubtotal": "Subtotal",
   "cartTax": "Tax",
   "cartDiscount": "Discount",
-  "cartBeforeDiscount": "Before Discount",
+  "cartOfferApplied": "Offer applied",
   "cartZeroDueHint": "Add more items to benefit from the offer",
   "cartTotal": "Total",
   "checkoutButton": "Buy & Pay",
@@ -345,5 +345,10 @@
   },
   "serverSwitchBody": "Switching deletes all data downloaded from the current server: products, categories, images, payment methods, the landing page and the server settings, plus any cart in progress. Everything downloads again from the new server. The app restarts after the switch.",
   "serverSwitchConfirm": "Switch",
-  "serverSwitchDeleteAndSwitch": "Delete and switch"
+  "serverSwitchDeleteAndSwitch": "Delete and switch",
+  "couponSheetTitle": "Add a coupon",
+  "couponCodeHint": "Coupon code",
+  "couponApply": "Apply",
+  "couponButtonTooltip": "Coupon",
+  "clearCartTooltip": "Cancel the order"
 }

@@ -90,12 +90,20 @@ class CartLineTile extends StatelessWidget {
                         color: Colors.green.shade600.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: Text(
-                        l10n.cartBeforeDiscount,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: Colors.green.shade800,
-                          fontWeight: FontWeight.w600,
-                        ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.local_offer_outlined,
+                              size: 12, color: Colors.green.shade800),
+                          const SizedBox(width: 4),
+                          Text(
+                            l10n.cartOfferApplied,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: Colors.green.shade800,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],

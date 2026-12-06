@@ -34,7 +34,9 @@ class _ProductDetailSheetState extends State<ProductDetailSheet> {
     if (_product.imageResourceIds.isNotEmpty && _product.tags.isNotEmpty) return;
     try {
       final full = await context.read<ApiClient>().getProductDetail(_product.id);
-      if (mounted) setState(() => _product = full);
+      // Keep the list's price: it already follows the org's VAT setting
+      // (prices_exclude_vat), while the detail's `price` is always without VAT.
+      if (mounted) setState(() => _product = full.copyWith(price: _product.price));
     } catch (_) {}
   }
 
