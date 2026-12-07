@@ -313,7 +313,6 @@ class _LandingTestPanel extends StatefulWidget {
 class _LandingTestPanelState extends State<_LandingTestPanel> {
   static const _keys = [
     'CLIENT_LANDING',
-    'ADMIN_LANDING',
     'KIOSK_LANDING',
     'SHOPPING_LANDING'
   ];
